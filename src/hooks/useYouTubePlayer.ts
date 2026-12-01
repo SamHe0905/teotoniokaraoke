@@ -44,7 +44,11 @@ export function useYouTubePlayer({
 }: UseYouTubePlayerOptions): UseYouTubePlayerResult {
   const containerRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YTPlayerInstance | null>(null);
+  const mountedRef = useRef(true);
+  const isReadyRef = useRef(false);
   const loadedTrackKeyRef = useRef<string | null>(null);
+  const pendingPlayRef = useRef(false);
+  const pendingVideoRef = useRef<{ videoId: string; trackKey: string | null; autoplay: boolean } | null>(null);
 
   const onEndedRef = useRef(onEnded);
   const onErrorRef = useRef(onError);
@@ -68,10 +72,32 @@ export function useYouTubePlayer({
   const [duration, setDuration] = useState(0);
   const [error, setError] = useState<{ code: YTErrorCode; message: string } | null>(null);
 
-  // Criar player uma vez quando o container estiver montado e tivermos o primeiro videoId
+  // Controla vida útil real do player (independente de trocas de videoId/trackKey)
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      isReadyRef.current = false;
+      pendingPlayRef.current = false;
+      pendingVideoRef.current = null;
+      if (playerRef.current) {
+        try {
+          playerRef.current.destroy();
+        } catch {
+          // ignore
+        }
+        playerRef.current = null;
+      }
+      loadedTrackKeyRef.current = null;
+    };
+  }, []);
+
+  // Criar o player uma vez e apenas trocar o vídeo (cue/load) quando mudar a música
   useEffect(() => {
     if (!videoId) {
-      if (playerRef.current) {
+      pendingPlayRef.current = false;
+      pendingVideoRef.current = null;
+      if (playerRef.current && isReadyRef.current) {
         try {
           playerRef.current.stopVideo();
         } catch {
@@ -86,41 +112,53 @@ export function useYouTubePlayer({
       return;
     }
 
-    let cancelled = false;
+    let effectActive = true;
 
     const initOrLoad = async () => {
       try {
         const YT = await loadYouTubeIframeAPI();
-        if (cancelled) return;
+        if (!effectActive || !mountedRef.current) return;
 
-        // Se o player já existe, troca/prepara o vídeo sem disparar play sozinho quando autoplay=false
-        if (playerRef.current && loadedTrackKeyRef.current !== trackKey) {
+        // Player já existe: apenas troca o vídeo sem recriar o iframe
+        if (playerRef.current) {
+          if (loadedTrackKeyRef.current === trackKey) return;
+
           setError(null);
           setCurrentTime(0);
           setDuration(0);
+          pendingPlayRef.current = false;
+
+          if (!isReadyRef.current) {
+            pendingVideoRef.current = { videoId, trackKey, autoplay };
+            return;
+          }
+
           loadedTrackKeyRef.current = trackKey;
-          if (autoplay) {
-            playerRef.current.loadVideoById(videoId);
-          } else {
-            setPlayerState(YT_PLAYER_STATE.CUED);
-            playerRef.current.cueVideoById(videoId);
+          try {
+            if (autoplay) {
+              playerRef.current.loadVideoById(videoId);
+            } else {
+              setPlayerState(YT_PLAYER_STATE.CUED);
+              playerRef.current.cueVideoById(videoId);
+            }
+          } catch {
+            // ignore
           }
           return;
         }
 
-        if (playerRef.current || !containerRef.current) {
-          return;
-        }
+        if (!containerRef.current) return;
 
-        // Cria um elemento interno dedicado para o YT.Player substituir pelo <iframe>
-        // mantendo containerRef limpo e estável para o React
+        // Elemento dedicado dentro do container para o YT.Player substituir por <iframe>
         const mountEl = document.createElement('div');
         mountEl.className = 'w-full h-full';
         containerRef.current.innerHTML = '';
         containerRef.current.appendChild(mountEl);
 
         loadedTrackKeyRef.current = trackKey;
+        isReadyRef.current = false;
         setError(null);
+        setPlayerState(YT_PLAYER_STATE.UNSTARTED);
 
         playerRef.current = new YT.Player(mountEl, {
           videoId,
@@ -138,20 +176,42 @@ export function useYouTubePlayer({
           },
           events: {
             onReady: (event) => {
-              if (cancelled) return;
+              if (!mountedRef.current) return;
+              isReadyRef.current = true;
               setIsReady(true);
+
+              // Se uma troca de faixa aconteceu enquanto o iframe inicializava, aplica agora
+              const pendingVid = pendingVideoRef.current;
+              if (pendingVid) {
+                pendingVideoRef.current = null;
+                loadedTrackKeyRef.current = pendingVid.trackKey;
+                try {
+                  if (pendingVid.autoplay) {
+                    event.target.loadVideoById(pendingVid.videoId);
+                  } else {
+                    setPlayerState(YT_PLAYER_STATE.CUED);
+                    event.target.cueVideoById(pendingVid.videoId);
+                  }
+                } catch {
+                  // ignore
+                }
+              }
+
               const d = event.target.getDuration();
               if (Number.isFinite(d) && d > 0) setDuration(d);
-              if (autoplay) {
+
+              // Só inicia automaticamente se autoplay=true ou se o usuário já clicou em "Iniciar música"
+              if (autoplay || pendingPlayRef.current) {
+                pendingPlayRef.current = false;
                 try {
                   event.target.playVideo();
                 } catch {
-                  // navegador pode exigir interação do usuário
+                  // ignore
                 }
               }
             },
             onStateChange: (event) => {
-              if (cancelled) return;
+              if (!mountedRef.current) return;
               const state = event.data;
               setPlayerState(state);
               onStateChangeRef.current?.(state);
@@ -164,7 +224,7 @@ export function useYouTubePlayer({
               }
             },
             onError: (event) => {
-              if (cancelled) return;
+              if (!mountedRef.current) return;
               const code = event.data;
               const message = describeYouTubeError(code);
               setError({ code, message });
@@ -174,7 +234,7 @@ export function useYouTubePlayer({
           },
         });
       } catch (err) {
-        if (cancelled) return;
+        if (!mountedRef.current) return;
         const message =
           err instanceof Error ? err.message : 'Não foi possível carregar o player do YouTube.';
         setError({ code: -1, message });
@@ -185,31 +245,16 @@ export function useYouTubePlayer({
     void initOrLoad();
 
     return () => {
-      cancelled = true;
+      effectActive = false;
     };
   }, [videoId, trackKey, autoplay]);
-
-  // Destruir o player ao desmontar o componente
-  useEffect(() => {
-    return () => {
-      if (playerRef.current) {
-        try {
-          playerRef.current.destroy();
-        } catch {
-          // ignore
-        }
-        playerRef.current = null;
-      }
-      loadedTrackKeyRef.current = null;
-    };
-  }, []);
 
   // Atualizar progresso enquanto toca
   useEffect(() => {
     if (playerState !== YT_PLAYER_STATE.PLAYING) return;
     const interval = window.setInterval(() => {
       const player = playerRef.current;
-      if (!player) return;
+      if (!player || !isReadyRef.current) return;
       try {
         const t = player.getCurrentTime();
         const d = player.getDuration();
@@ -224,16 +269,36 @@ export function useYouTubePlayer({
   }, [playerState]);
 
   const play = useCallback(() => {
+    const player = playerRef.current;
+    if (!player || !isReadyRef.current) {
+      pendingPlayRef.current = true;
+      return;
+    }
     try {
-      playerRef.current?.playVideo();
+      player.playVideo();
+      // Rede de segurança: se o player já estava em PLAYING sem re-emitir evento, sincroniza estado
+      window.setTimeout(() => {
+        if (!mountedRef.current || !playerRef.current || !isReadyRef.current) return;
+        try {
+          const s = playerRef.current.getPlayerState();
+          if (s === YT_PLAYER_STATE.PLAYING) {
+            setPlayerState(YT_PLAYER_STATE.PLAYING);
+            onStateChangeRef.current?.(YT_PLAYER_STATE.PLAYING);
+          }
+        } catch {
+          // ignore
+        }
+      }, 250);
     } catch {
       // ignore
     }
   }, []);
 
   const pause = useCallback(() => {
+    pendingPlayRef.current = false;
+    if (!playerRef.current || !isReadyRef.current) return;
     try {
-      playerRef.current?.pauseVideo();
+      playerRef.current.pauseVideo();
     } catch {
       // ignore
     }
@@ -241,22 +306,25 @@ export function useYouTubePlayer({
 
   const togglePlayPause = useCallback(() => {
     const player = playerRef.current;
-    if (!player) return;
+    if (!player || !isReadyRef.current) {
+      pendingPlayRef.current = true;
+      return;
+    }
     try {
       const state = player.getPlayerState();
       if (state === YT_PLAYER_STATE.PLAYING) {
         player.pauseVideo();
       } else {
-        player.playVideo();
+        play();
       }
     } catch {
       // ignore
     }
-  }, []);
+  }, [play]);
 
   const getSnapshotTime = useCallback(() => {
     const player = playerRef.current;
-    if (!player) return { currentTime: 0, duration: 0 };
+    if (!player || !isReadyRef.current) return { currentTime: 0, duration: 0 };
     try {
       return {
         currentTime: player.getCurrentTime() || 0,
