@@ -160,7 +160,8 @@ export function StageView({
     getSnapshotTime,
   } = useYouTubePlayer({
     videoId: currentItem?.track.videoId ?? null,
-    autoplay: true,
+    trackKey: currentItem?.id ?? null,
+    autoplay: false,
     onEnded: handleEnded,
     onError: handleError,
     onStateChange: handleStateChange,
@@ -338,20 +339,35 @@ export function StageView({
           <div ref={containerRef} className="w-full h-full" />
 
           {!isPlaying && !isBuffering && !errorBanner && !revealPerf && (
-            <button
-              type="button"
-              onClick={play}
-              className="absolute inset-0 bg-[#0a0a0f]/65 flex flex-col items-center justify-center gap-4 group transition-colors"
-            >
-              <span className="w-24 h-24 rounded-full bg-white group-hover:bg-brand-cyan text-stage transition-colors flex items-center justify-center shadow-2xl">
-                <svg className="w-11 h-11 ml-1.5" viewBox="0 0 24 24" fill="currentColor">
+            <div className="absolute inset-0 bg-[#07070d]/85 backdrop-blur-sm flex flex-col items-center justify-center p-8 text-center gap-5">
+              <p className="text-base uppercase tracking-[0.26em] text-brand-cyan font-semibold">
+                {isPaused ? 'Música pausada' : 'Pronto para subir ao palco'}
+              </p>
+
+              <div className="max-w-3xl">
+                <h2 className="font-display text-4xl md:text-6xl text-white leading-tight">
+                  {currentItem.singer.name}
+                </h2>
+                <p className="text-xl md:text-2xl text-slate-300 mt-2 line-clamp-2">
+                  {currentItem.track.title}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={play}
+                className="mt-2 min-h-[60px] px-10 rounded-2xl bg-white hover:bg-brand-cyan text-stage font-bold text-2xl transition-all flex items-center gap-3.5 shadow-[0_0_32px_rgba(255,255,255,0.2)] hover:shadow-[0_0_36px_rgba(36,226,245,0.45)]"
+              >
+                <svg className="w-7 h-7" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M8 5v14l11-7z" />
                 </svg>
-              </span>
-              <span className="font-display text-2xl md:text-3xl text-white">
-                {isPaused ? 'Pausado — Espaço para continuar' : 'Iniciar música'}
-              </span>
-            </button>
+                <span>{isPaused ? 'Continuar música' : 'Iniciar música'}</span>
+              </button>
+
+              <p className="text-base text-muted">
+                Ou aperte <kbd className="px-2 py-0.5 rounded bg-white/10 font-mono text-slate-200">Espaço</kbd> quando estiver com o microfone
+              </p>
+            </div>
           )}
 
           {/* Medidor de voz ao vivo */}

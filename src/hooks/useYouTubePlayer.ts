@@ -10,6 +10,8 @@ import {
 
 export type UseYouTubePlayerOptions = {
   videoId: string | null;
+  /** Chave única do item na fila (garante reset mesmo se duas pessoas escolherem o mesmo vídeo seguido) */
+  trackKey?: string | null;
   autoplay?: boolean;
   onEnded?: () => void;
   onError?: (code: YTErrorCode, message: string) => void;
@@ -34,14 +36,15 @@ export type UseYouTubePlayerResult = {
 
 export function useYouTubePlayer({
   videoId,
-  autoplay = true,
+  trackKey = videoId,
+  autoplay = false,
   onEnded,
   onError,
   onStateChange,
 }: UseYouTubePlayerOptions): UseYouTubePlayerResult {
   const containerRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YTPlayerInstance | null>(null);
-  const loadedVideoIdRef = useRef<string | null>(null);
+  const loadedTrackKeyRef = useRef<string | null>(null);
 
   const onEndedRef = useRef(onEnded);
   const onErrorRef = useRef(onError);
@@ -75,7 +78,7 @@ export function useYouTubePlayer({
           // ignore
         }
       }
-      loadedVideoIdRef.current = null;
+      loadedTrackKeyRef.current = null;
       setPlayerState(YT_PLAYER_STATE.UNSTARTED);
       setCurrentTime(0);
       setDuration(0);
@@ -90,15 +93,16 @@ export function useYouTubePlayer({
         const YT = await loadYouTubeIframeAPI();
         if (cancelled) return;
 
-        // Se o player já existe, apenas troque o vídeo
-        if (playerRef.current && loadedVideoIdRef.current !== videoId) {
+        // Se o player já existe, troca/prepara o vídeo sem disparar play sozinho quando autoplay=false
+        if (playerRef.current && loadedTrackKeyRef.current !== trackKey) {
           setError(null);
           setCurrentTime(0);
           setDuration(0);
-          loadedVideoIdRef.current = videoId;
+          loadedTrackKeyRef.current = trackKey;
           if (autoplay) {
             playerRef.current.loadVideoById(videoId);
           } else {
+            setPlayerState(YT_PLAYER_STATE.CUED);
             playerRef.current.cueVideoById(videoId);
           }
           return;
@@ -115,7 +119,7 @@ export function useYouTubePlayer({
         containerRef.current.innerHTML = '';
         containerRef.current.appendChild(mountEl);
 
-        loadedVideoIdRef.current = videoId;
+        loadedTrackKeyRef.current = trackKey;
         setError(null);
 
         playerRef.current = new YT.Player(mountEl, {
@@ -183,7 +187,7 @@ export function useYouTubePlayer({
     return () => {
       cancelled = true;
     };
-  }, [videoId, autoplay]);
+  }, [videoId, trackKey, autoplay]);
 
   // Destruir o player ao desmontar o componente
   useEffect(() => {
@@ -196,7 +200,7 @@ export function useYouTubePlayer({
         }
         playerRef.current = null;
       }
-      loadedVideoIdRef.current = null;
+      loadedTrackKeyRef.current = null;
     };
   }, []);
 
