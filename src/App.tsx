@@ -93,6 +93,7 @@ export default function App() {
 
   // Na tela Palco: altura travada em 100vh sem scroll e margem de segurança de 5% para TV
   const isStage = mode === 'stage';
+  const isStageOpening = isStage && currentItem === null;
 
   return (
     <div
@@ -115,6 +116,7 @@ export default function App() {
         }}
         strictness={session.strictness}
         onToggleStrictness={handleToggleStrictness}
+        hideHeaderLogo={isStageOpening}
         compact={isStage}
       />
 

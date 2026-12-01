@@ -1,6 +1,6 @@
-# Confra Karaokê
+# Karaokê do Teotônio
 
-Web app estático de karaokê feito para confraternizações (TV ou projetor vistos a 4–6 metros), usando o player oficial embutido do YouTube e pontuação divertida por análise de microfone direto no navegador.
+Web app estático de karaokê feito para a **Confra 2026** (TV ou projetor vistos a 4–6 metros), usando o player oficial embutido do YouTube e pontuação divertida por análise de microfone direto no navegador.
 
 Sem backend, sem login e com persistência local em `localStorage` (um `F5` no meio da festa não zera a fila nem o ranking).
 
@@ -14,6 +14,12 @@ Requisitos: **Node.js 18+**.
 npm install
 cp .env.example .env
 npm run dev
+```
+
+Para regerar os assets otimizados de marca (`public/brand/` e vídeos de abertura em `public/`) a partir dos originais em `Assets/`:
+
+```bash
+npm run brand
 ```
 
 Para testar o build de produção:

@@ -7,6 +7,7 @@ import type { ScoringResult } from '../lib/audio/scoreEngine';
 import { YT_PLAYER_STATE, type YTErrorCode, type YTPlayerStateValue } from '../lib/youtube/iframeApi';
 import { formatDuration } from '../lib/youtube/parseUrl';
 import type { CatalogEntry, Performance, QueueItem } from '../types/karaoke';
+import { IntroVideoBackdrop } from './IntroVideoBackdrop';
 import { LiveMeter } from './LiveMeter';
 import { ScoreRevealOverlay } from './ScoreRevealOverlay';
 
@@ -68,13 +69,11 @@ export function StageView({
   const currentItemRef = useRef<QueueItem | null>(currentItem);
   currentItemRef.current = currentItem;
 
-  // Próximos 3 da fila (excluindo o item que está no palco)
   const upcomingThree = useMemo(() => {
     if (!currentItem) return queue.slice(0, 3);
     return queue.filter((q) => q.id !== currentItem.id).slice(0, 3);
   }, [queue, currentItem]);
 
-  // Reinicia estados por faixa quando muda o cantor/música no palco
   useEffect(() => {
     handledItemIdRef.current = null;
     setErrorBanner(null);
@@ -162,7 +161,6 @@ export function StageView({
 
   playerDurationRef.current = getSnapshotTime;
 
-  // Contagem regressiva de 5 segundos em caso de erro de vídeo não embutível
   useEffect(() => {
     if (!errorBanner) return;
 
@@ -198,7 +196,6 @@ export function StageView({
     onFinishCurrentAndAdvance();
   }, [revealPerf, handleAdvanceAfterReveal, onPauseMicCapture, onFinishCurrentAndAdvance]);
 
-  // Expor controles para atalhos globais de teclado
   useEffect(() => {
     controlsRef.current = {
       togglePlayPause: () => {
@@ -219,136 +216,162 @@ export function StageView({
 
   const progressPct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 
+  // TELA DE ABERTURA DO PALCO (fila vazia / antes do primeiro play)
+  // Nota: sem z-index no wrapper para manter o mesmo stacking context do vídeo
+  // e permitir que mix-blend-mode: screen no logo remova 100% do fundo preto sobre o vídeo.
   if (!currentItem) {
     const quickPicks = CATALOG.slice(0, 4);
     return (
-      <div className="flex-1 flex flex-col items-center justify-center text-center gap-8 overflow-hidden">
-        <div className="max-w-3xl flex flex-col items-center gap-4">
-          <span className="px-5 py-1.5 rounded-full bg-accent-purple/20 border border-accent-purple/40 text-accent-cyan font-semibold text-lg">
-            Pronto para cantar
-          </span>
-          <h1 className="font-display text-5xl md:text-6xl text-white leading-tight">
-            O palco está livre!
-          </h1>
-          <p className="text-2xl text-slate-300">
-            Adicione músicas à fila para começar o show.
-          </p>
-        </div>
+      <>
+        <IntroVideoBackdrop active={true} />
 
-        <div className="flex flex-wrap items-center justify-center gap-4">
-          <button
-            type="button"
-            onClick={onOpenQueueSearch}
-            className="min-h-[58px] px-9 rounded-2xl bg-gradient-to-r from-accent-purple to-fuchsia-600 hover:brightness-110 text-white font-display text-2xl shadow-xl shadow-accent-purple/30 transition-all"
-          >
-            + Escolher Músicas
-          </button>
-          <button
-            type="button"
-            onClick={onOpenRanking}
-            className="min-h-[58px] px-7 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold text-xl transition-colors"
-          >
-            Ver Ranking
-          </button>
-        </div>
+        <div className="relative flex-1 min-h-0 flex flex-col justify-between overflow-hidden py-4">
+          {/* Bloco central de marca: logo neon + Confra 2026 + ações diretas */}
+          <div className="flex-1 flex flex-col items-center justify-center text-center gap-6">
+            <img
+              src="/brand/logo-full.webp"
+              srcSet="/brand/logo-full.webp 1x, /brand/logo-full@2x.webp 2x"
+              alt="Karaokê do Teotônio"
+              width={1200}
+              height={817}
+              fetchPriority="high"
+              className="brand-img w-full max-w-[min(60vw,520px)] h-auto select-none"
+            />
 
-        {quickPicks.length > 0 && (
-          <div className="w-full max-w-5xl mt-2">
-            <p className="text-lg text-slate-400 mb-3 font-medium">
-              Ou comece direto com um clássico do catálogo local:
+            <p className="text-xl font-medium tracking-[0.28em] uppercase text-muted">
+              Confra 2026
             </p>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-              {quickPicks.map((song) => (
-                <button
-                  key={song.videoId}
-                  type="button"
-                  onClick={() => onQuickAddCatalog(song)}
-                  className="text-left p-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-accent-cyan/50 transition-all min-h-[88px] flex flex-col justify-between"
-                >
-                  <span className="font-bold text-lg text-white line-clamp-1">{song.title}</span>
-                  <span className="text-lg text-accent-cyan line-clamp-1">{song.artist}</span>
-                </button>
-              ))}
+
+            <div className="flex flex-wrap items-center justify-center gap-3.5 pt-2">
+              <button
+                type="button"
+                onClick={onOpenQueueSearch}
+                className="min-h-[54px] px-9 rounded-xl bg-white hover:bg-brand-cyan text-stage font-bold text-xl transition-colors"
+              >
+                Escolher músicas
+              </button>
+              <button
+                type="button"
+                onClick={onOpenRanking}
+                className="min-h-[54px] px-7 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-white font-semibold text-xl transition-colors"
+              >
+                Ver ranking
+              </button>
             </div>
           </div>
-        )}
-      </div>
+
+          {/* Faixa discreta de início rápido no rodapé */}
+          {quickPicks.length > 0 && (
+            <div className="w-full pt-4 border-t border-white/[0.08]">
+              <div className="flex items-center justify-between mb-2.5">
+                <span className="text-base uppercase tracking-[0.2em] text-muted font-semibold">
+                  Começar direto do catálogo
+                </span>
+                <span className="text-base text-muted hidden sm:inline">
+                  {CATALOG.length} faixas prontas
+                </span>
+              </div>
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                {quickPicks.map((song) => (
+                  <button
+                    key={song.videoId}
+                    type="button"
+                    onClick={() => onQuickAddCatalog(song)}
+                    className="group text-left px-4 py-3 rounded-xl bg-[#0d0d15]/80 hover:bg-[#161623] border border-white/10 hover:border-brand-cyan/50 transition-colors min-h-[76px] flex flex-col justify-between"
+                  >
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="font-semibold text-lg text-white group-hover:text-brand-cyan transition-colors line-clamp-1">
+                        {song.title}
+                      </span>
+                      {song.durationSec && (
+                        <span className="text-base text-muted tabular-nums shrink-0">
+                          {formatDuration(song.durationSec)}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-base text-muted line-clamp-1">{song.artist}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </>
     );
   }
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden relative">
-      {/* Área principal 16:9 centralizada sem scroll */}
+    <div className="relative z-10 flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
+      {/* Player 16:9 centralizado ocupando o máximo do palco */}
       <div className="flex-1 min-h-0 flex items-center justify-center relative">
-        <div className="relative h-full max-w-full aspect-video max-h-full bg-black rounded-2xl overflow-hidden border border-white/15 shadow-2xl shadow-black/80">
-          {/* Container do IFrame do YouTube */}
+        <div className="relative h-full max-w-full aspect-video max-h-full bg-black rounded-2xl overflow-hidden border border-white/10 shadow-2xl shadow-black/90">
           <div ref={containerRef} className="w-full h-full" />
 
-          {/* Overlay transparente para impedir clique direto no iframe atrapalhar controles/atalhos,
-              com opção de dar play caso autoplay seja bloqueado pelo navegador */}
           {!isPlaying && !isBuffering && !errorBanner && !revealPerf && (
             <button
               type="button"
               onClick={play}
-              className="absolute inset-0 bg-black/55 backdrop-blur-[2px] flex flex-col items-center justify-center gap-4 group transition-opacity"
+              className="absolute inset-0 bg-[#0a0a0f]/65 flex flex-col items-center justify-center gap-4 group transition-colors"
             >
-              <span className="w-24 h-24 rounded-full bg-accent-purple group-hover:scale-105 transition-transform flex items-center justify-center shadow-2xl shadow-accent-purple/50">
-                <svg className="w-11 h-11 text-white ml-1.5" viewBox="0 0 24 24" fill="currentColor">
+              <span className="w-24 h-24 rounded-full bg-white group-hover:bg-brand-cyan text-stage transition-colors flex items-center justify-center shadow-2xl">
+                <svg className="w-11 h-11 ml-1.5" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M8 5v14l11-7z" />
                 </svg>
               </span>
-              <span className="font-display text-3xl text-white">
-                {isPaused ? 'Pausado — Clique ou aperte Espaço' : 'Iniciar música'}
+              <span className="font-display text-2xl md:text-3xl text-white">
+                {isPaused ? 'Pausado — Espaço para continuar' : 'Iniciar música'}
               </span>
             </button>
           )}
 
-          {/* Medidor de voz ao vivo (lado esquerdo) */}
+          {/* Medidor de voz ao vivo */}
           <div className="absolute left-5 top-1/2 -translate-y-1/2 z-20">
             <LiveMeter meter={meter} visible={isPlaying && !errorBanner && !revealPerf} />
           </div>
 
-          {/* Overlay lateral direito (colapsável): próximos 3 da fila */}
+          {/* Fila lateral colapsável (próximos 3) */}
           <div className="absolute right-4 top-4 z-20 flex flex-col items-end gap-2">
             <button
               type="button"
               onClick={onToggleStageQueue}
-              className="min-h-[44px] px-4 rounded-xl bg-black/75 hover:bg-black/90 backdrop-blur-md border border-white/15 text-lg font-semibold text-white transition-colors"
+              className="min-h-[44px] px-4 rounded-xl bg-[#0a0a0f]/85 hover:bg-[#14141f] border border-white/15 text-lg font-semibold text-white transition-colors"
             >
-              {stageQueueOpen ? 'Ocultar fila ✕' : `Próximas (${upcomingThree.length})`}
+              {stageQueueOpen ? 'Ocultar fila' : `A seguir (${upcomingThree.length})`}
             </button>
 
             {stageQueueOpen && (
-              <div className="w-80 bg-black/80 backdrop-blur-md border border-white/15 rounded-2xl p-4 shadow-2xl">
-                <div className="flex items-center justify-between mb-3">
-                  <span className="text-lg font-bold uppercase tracking-wider text-accent-cyan">
+              <div className="w-80 bg-[#0a0a0f]/90 border border-white/12 rounded-2xl p-4 shadow-2xl">
+                <div className="flex items-center justify-between mb-3 pb-2 border-b border-white/10">
+                  <span className="text-base font-semibold uppercase tracking-[0.18em] text-brand-cyan">
                     A seguir
                   </span>
                   <button
                     type="button"
                     onClick={onOpenQueueSearch}
-                    className="text-lg font-semibold text-accent-purple hover:text-purple-300 min-h-[44px] px-2"
+                    className="text-base font-semibold text-white hover:text-brand-magenta min-h-[44px] px-2 transition-colors"
                   >
                     + Adicionar
                   </button>
                 </div>
 
                 {upcomingThree.length === 0 ? (
-                  <p className="text-lg text-slate-300">
-                    Nenhuma música na fila depois desta.
+                  <p className="text-lg text-muted">
+                    Fila vazia após esta música.
                   </p>
                 ) : (
-                  <ol className="flex flex-col gap-2.5">
+                  <ol className="flex flex-col gap-2">
                     {upcomingThree.map((item, idx) => (
                       <li
                         key={item.id}
-                        className="p-2.5 rounded-xl bg-white/5 border border-white/10"
+                        className="px-3 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.07]"
                       >
-                        <div className="flex items-center gap-2 text-lg font-bold text-white truncate">
-                          <span className="text-accent-cyan">{idx + 1}.</span>
+                        <div className="flex items-baseline gap-2.5 text-lg font-bold text-white truncate">
+                          <span className="font-mono text-brand-magenta tabular-nums">
+                            0{idx + 1}
+                          </span>
                           <span className="truncate">{item.singer.name}</span>
                         </div>
-                        <p className="text-lg text-slate-300 truncate">{item.track.title}</p>
+                        <p className="text-base text-muted truncate mt-0.5">{item.track.title}</p>
                       </li>
                     ))}
                   </ol>
@@ -357,22 +380,22 @@ export function StageView({
             )}
           </div>
 
-          {/* Overlay de erro de vídeo não embutível (pula sozinho em 5s) */}
+          {/* Aviso de erro de vídeo não embutível (pulo automático em 5s) */}
           {errorBanner && (
-            <div className="absolute inset-0 z-30 bg-stage/95 backdrop-blur-md flex flex-col items-center justify-center p-8 text-center gap-5">
-              <span className="px-5 py-1.5 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-200 font-bold text-xl">
+            <div className="absolute inset-0 z-30 bg-[#0a0a0f]/95 flex flex-col items-center justify-center p-8 text-center gap-4">
+              <span className="text-lg font-semibold uppercase tracking-[0.2em] text-rose-400">
                 Vídeo indisponível no player
               </span>
               <h3 className="font-display text-3xl text-white max-w-2xl">
                 {errorBanner.message}
               </h3>
-              <p className="text-2xl text-accent-cyan font-semibold">
-                Pulando para a próxima em {errorBanner.secondsLeft}s...
+              <p className="text-2xl text-brand-cyan font-semibold tabular-nums">
+                Pulando para a próxima em {errorBanner.secondsLeft}s
               </p>
               <button
                 type="button"
                 onClick={handleSkipNow}
-                className="min-h-[50px] px-7 rounded-2xl bg-accent-purple hover:bg-purple-500 text-white font-bold text-xl"
+                className="min-h-[48px] px-7 mt-2 rounded-xl bg-white hover:bg-brand-cyan text-stage font-bold text-xl transition-colors"
               >
                 Pular agora
               </button>
@@ -381,11 +404,11 @@ export function StageView({
         </div>
       </div>
 
-      {/* Overlay inferior: cantor atual + título + barra de progresso + controles próprios */}
-      <div className="bg-black/65 backdrop-blur-md border border-white/15 rounded-2xl px-6 py-3.5 flex flex-col gap-2.5">
-        <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+      {/* Rodapé do Palco: cantor, música, progresso e controles */}
+      <div className="bg-surface/90 border border-white/10 rounded-2xl px-6 py-3.5 flex flex-col gap-2.5">
+        <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
           <div
-            className="h-full bg-gradient-to-r from-accent-purple to-accent-cyan transition-all duration-300"
+            className="h-full bg-gradient-to-r from-brand-magenta to-brand-cyan transition-all duration-300"
             style={{ width: `${progressPct}%` }}
           />
         </div>
@@ -393,43 +416,42 @@ export function StageView({
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-3">
-              <span className="px-3 py-0.5 rounded-lg bg-accent-purple/30 border border-accent-purple/50 text-accent-cyan font-bold text-lg uppercase shrink-0">
-                No palco
-              </span>
+              <span className="w-2.5 h-2.5 rounded-full bg-brand-magenta shrink-0" />
               <span className="font-display text-2xl md:text-3xl text-white truncate">
                 {currentItem.singer.name}
               </span>
             </div>
-            <p className="text-xl text-slate-200 truncate mt-0.5">
+            <p className="text-lg text-slate-300 truncate mt-0.5 pl-5">
               {currentItem.track.title}
               {duration > 0 && (
-                <span className="text-slate-400 ml-3 font-mono text-lg">
+                <span className="text-muted ml-3 font-mono tabular-nums">
                   {formatDuration(currentTime)} / {formatDuration(duration)}
                 </span>
               )}
             </p>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
             <button
               type="button"
               onClick={togglePlayPause}
-              className="min-h-[48px] px-6 rounded-xl bg-accent-purple hover:bg-purple-500 text-white font-bold text-lg transition-colors"
+              className="min-h-[46px] px-6 rounded-xl bg-white hover:bg-brand-cyan text-stage font-bold text-lg transition-colors"
             >
-              {isPlaying ? 'Pausar (Espaço)' : 'Tocar (Espaço)'}
+              {isPlaying ? 'Pausar' : 'Tocar'}
+              <span className="ml-2 text-stage/60 font-mono text-base">Espaço</span>
             </button>
             <button
               type="button"
               onClick={handleSkipNow}
-              className="min-h-[48px] px-5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold text-lg transition-colors"
+              className="min-h-[46px] px-5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-white font-semibold text-lg transition-colors"
             >
-              Próxima (N)
+              Próxima
+              <span className="ml-2 text-muted font-mono text-base">N</span>
             </button>
           </div>
         </div>
       </div>
 
-      {/* Revelação animada da nota no fim da música */}
       <AnimatePresence>
         {revealPerf && (
           <ScoreRevealOverlay

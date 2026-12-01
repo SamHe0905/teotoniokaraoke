@@ -19,9 +19,9 @@ export function ResumeSessionModal({
   });
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-6">
-      <div className="max-w-xl w-full bg-[#12121d] border border-accent-purple/40 rounded-3xl p-8 shadow-2xl flex flex-col gap-5">
-        <span className="self-start px-4 py-1 rounded-full bg-accent-purple/20 text-accent-cyan font-bold text-lg">
+    <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-6">
+      <div className="max-w-xl w-full bg-surface border border-white/15 rounded-2xl p-8 shadow-2xl flex flex-col gap-5">
+        <span className="text-base uppercase tracking-[0.2em] text-brand-cyan font-semibold">
           Sessão salva encontrada
         </span>
         <h2 className="font-display text-3xl text-white">
@@ -29,22 +29,22 @@ export function ResumeSessionModal({
         </h2>
         <p className="text-xl text-slate-300">
           Iniciada em <strong className="text-white">{startedLabel}</strong>, com{' '}
-          <strong className="text-accent-cyan">{session.queue.length}</strong> na fila e{' '}
-          <strong className="text-accent-cyan">{session.history.length}</strong> no ranking.
+          <strong className="text-white tabular-nums">{session.queue.length}</strong> na fila e{' '}
+          <strong className="text-white tabular-nums">{session.history.length}</strong> no ranking.
         </p>
 
         <div className="flex flex-wrap gap-3 pt-2">
           <button
             type="button"
             onClick={onResume}
-            className="flex-1 min-h-[54px] px-6 rounded-2xl bg-accent-purple hover:bg-purple-500 text-white font-bold text-xl transition-colors"
+            className="flex-1 min-h-[52px] px-6 rounded-xl bg-white hover:bg-brand-cyan text-stage font-bold text-xl transition-colors"
           >
             Retomar sessão
           </button>
           <button
             type="button"
             onClick={onStartFresh}
-            className="min-h-[54px] px-6 rounded-2xl bg-white/10 hover:bg-white/15 text-slate-200 font-semibold text-xl transition-colors"
+            className="min-h-[52px] px-6 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/12 text-slate-200 font-semibold text-xl transition-colors"
           >
             Começar nova
           </button>

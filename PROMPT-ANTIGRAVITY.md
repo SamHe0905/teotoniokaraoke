@@ -289,3 +289,119 @@ mixagem de microfone no áudio do vídeo, qualquer download de mídia, monetiza�
   que a pontuação mede e o que não mede.
 - `src/data/catalog.json` populado com ~40 músicas de karaokê em português e inglês,
   de canais de karaokê estabelecidos, todas verificadas como embutíveis.
+
+---
+
+## 12. Identidade visual e logo — construir em código
+
+O app se chama **Karaokê do Teotônio**. O logo **não é um arquivo de imagem**: é um
+componente React desenhado com CSS e SVG. Nada de PNG, nada de asset externo, nada de
+Figma. Motivo prático: assim o nome sai com os acentos corretos (Ê e Ô), escala de
+favicon a tela cheia sem perder nitidez, e anima de graça.
+
+### 12.1 Paleta (defina como CSS custom properties no `:root`)
+
+```css
+--bg:        #0A0A0F;   /* fundo base */
+--bg-glow:   #140B2E;   /* centro do gradiente radial */
+--neon-pink: #FF2BD6;   /* acento primário */
+--neon-cyan: #22E8F5;   /* acento secundário */
+--ink:       #FFF0FB;   /* preenchimento das letras de neon */
+--text:      #E8E6F0;   /* texto comum */
+--muted:     #8B88A0;   /* texto secundário */
+```
+
+### 12.2 Tipografia (Google Fonts)
+
+- **Anton** — "KARAOKÊ". Condensada, pesada, e desenha o Ê corretamente.
+- **Inter** (400/500/700) — todo o resto da interface.
+
+Carregue apenas os pesos usados, com `display=swap`.
+
+### 12.3 Componente `<NeonLogo />`
+
+Props: `size: 'hero' | 'header' | 'mark'`, `animated?: boolean` (padrão `true`).
+
+Estrutura do lockup — duas linhas, hierarquia, centralizado:
+
+```
+      [ícone do microfone em SVG]
+          K A R A O K Ê           ← Anton, magenta, grande
+         DO  TEOTÔNIO             ← Anton, ciano, ~38% do tamanho acima
+```
+
+Regras de composição:
+- `text-transform: uppercase`, `line-height: 0.85` entre as duas linhas.
+- A segunda linha usa `letter-spacing` aberto o suficiente para que sua largura
+  renderizada case com a da primeira. Não deixe desalinhado — é o detalhe que separa
+  "parece logo" de "parece texto".
+- `size="hero"`: primeira linha em `clamp(64px, 11vw, 180px)`.
+- `size="header"`: primeira linha em 28px.
+- `size="mark"`: **só o ícone SVG**, sem texto (ver 12.5).
+
+### 12.4 O efeito neon em CSS
+
+Preenchimento quase branco com pilha de `text-shadow` de blur crescente na cor do neon.
+A camada branca estreita no início é o que cria o núcleo quente do tubo — sem ela o
+texto parece apenas colorido e borrado, não aceso:
+
+```css
+.neon-pink {
+  color: var(--ink);
+  text-shadow:
+    0 0 2px #fff,
+    0 0 8px var(--neon-pink),
+    0 0 20px var(--neon-pink),
+    0 0 42px var(--neon-pink),
+    0 0 80px rgba(255, 43, 214, 0.55);
+}
+```
+
+Mesma estrutura para `.neon-cyan` trocando a cor. Nos tamanhos `header` e `mark`,
+reduza os blurs pela metade — brilho grande em texto pequeno vira borrão.
+
+### 12.5 Ícone / favicon
+
+SVG inline, desenhado no componente (não importado de arquivo): um microfone de
+contorno simples com duas arcas concêntricas atrás, `stroke` de largura uniforme,
+`stroke-linecap: round`, magenta no microfone e ciano nas arcas, `fill: none`.
+Geometria mínima: precisa ser reconhecível a 16px. Sem texto no ícone.
+
+Gere também `public/favicon.svg` com esse mesmo desenho.
+
+### 12.6 Animação
+
+Duas animações, ambas em CSS:
+
+1. **Acender** — ao montar a tela de abertura: opacidade pulsando em dois falsos
+   contatos rápidos (como neon velho ligando) e então estabiliza. Duração total 1.2s,
+   roda uma vez. Primeiro o texto magenta, depois o ciano com 200ms de atraso.
+2. **Respirar** — loop infinito de 4s, `ease-in-out`, variando `filter: brightness()`
+   entre 0.95 e 1.05. Quase imperceptível, mas é o que faz a tela parada parecer viva.
+
+Envolva as duas em `@media (prefers-reduced-motion: reduce)` desativando tudo e
+deixando o logo estático e aceso.
+
+### 12.7 Onde o logo aparece
+
+- **Tela de abertura do Palco** (quando a fila está vazia ou antes do primeiro play):
+  `size="hero"` centralizado, sobre o fundo escuro com gradiente radial, com a chamada
+  "Confra 2026" em Inter `--muted` abaixo.
+- **Cabeçalho** das telas Fila e Ranking: `size="header"`, alinhado à esquerda.
+- **Favicon e título da aba**: ícone + "Karaokê do Teotônio".
+
+### 12.8 O que não fazer
+
+- Não use imagem de parede de tijolo, nem textura fotográfica, nem PNG de logo.
+- Não use `box-shadow` para o brilho do texto (é `text-shadow`); no SVG, use
+  `filter: drop-shadow()` em camadas.
+- Não anime `text-shadow` diretamente — é caro e engasga em notebook fraco. Anime
+  `opacity` e `filter: brightness()`.
+
+### 12.9 Critérios de aceite da identidade
+
+- [ ] O nome aparece escrito **Karaokê do Teotônio**, com os dois acentos.
+- [ ] O logo hero é legível a 5 metros de uma TV de 50".
+- [ ] O favicon é reconhecível a 16px na aba do navegador.
+- [ ] Nenhum arquivo de imagem raster no projeto para o logo.
+- [ ] Com `prefers-reduced-motion`, nada pisca e nada pulsa.

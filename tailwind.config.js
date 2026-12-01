@@ -5,9 +5,15 @@ export default {
     extend: {
       colors: {
         stage: '#0a0a0f',
+        surface: '#111119',
+        muted: '#9499ad',
+        brand: {
+          magenta: '#ec3db8',
+          cyan: '#24e2f5',
+        },
         accent: {
-          purple: '#a855f7',
-          cyan: '#22d3ee',
+          purple: '#ec3db8',
+          cyan: '#24e2f5',
         },
       },
       fontFamily: {
