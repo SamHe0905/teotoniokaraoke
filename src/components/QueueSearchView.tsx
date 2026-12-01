@@ -43,6 +43,43 @@ function DragHandleIcon() {
   );
 }
 
+function MicIcon() {
+  return (
+    <svg
+      className="w-6 h-6 text-brand-magenta shrink-0"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+      <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+      <line x1="12" y1="19" x2="12" y2="22" />
+    </svg>
+  );
+}
+
+function SearchIcon() {
+  return (
+    <svg
+      className="w-5 h-5 text-muted shrink-0"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="11" cy="11" r="8" />
+      <path d="m21 21-4.3-4.3" />
+    </svg>
+  );
+}
+
 export function QueueSearchView({
   queue,
   currentItemId,
@@ -58,6 +95,7 @@ export function QueueSearchView({
   const [activeTab, setActiveTab] = useState<SourceTab>(apiAvailable ? 'search' : 'catalog');
   const [singerInput, setSingerInput] = useState(lastSingerName);
   const [addedToast, setAddedToast] = useState<string | null>(null);
+  const [justAddedId, setJustAddedId] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [searching, setSearching] = useState(false);
@@ -77,6 +115,16 @@ export function QueueSearchView({
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
+  const recentSingers = useMemo(() => {
+    const names = new Set<string>();
+    for (const q of queue) {
+      if (q.singer.name && q.singer.name !== 'Convidado') {
+        names.add(q.singer.name);
+      }
+    }
+    return [...names].slice(0, 5);
+  }, [queue]);
+
   const availableTags = useMemo(() => {
     const counts = new Map<string, number>();
     for (const entry of CATALOG) {
@@ -88,7 +136,7 @@ export function QueueSearchView({
       'todas',
       ...[...counts.entries()]
         .sort((a, b) => b[1] - a[1])
-        .slice(0, 9)
+        .slice(0, 11)
         .map(([tag]) => tag),
     ];
   }, []);
@@ -111,7 +159,7 @@ export function QueueSearchView({
     setAddedToast(msg);
     window.setTimeout(() => {
       setAddedToast((curr) => (curr === msg ? null : curr));
-    }, 2800);
+    }, 3000);
   };
 
   const handleSingerChange = (val: string) => {
@@ -122,7 +170,25 @@ export function QueueSearchView({
   const handleAddTrack = (track: Track) => {
     const name = singerInput.trim() || 'Convidado';
     onAddToQueue(name, track);
+    setJustAddedId(track.videoId);
+    window.setTimeout(() => {
+      setJustAddedId((curr) => (curr === track.videoId ? null : curr));
+    }, 1100);
     showToast(`${track.title} — ${name}`);
+  };
+
+  const handlePickRandom = () => {
+    const pool = filteredCatalog.length > 0 ? filteredCatalog : CATALOG;
+    if (pool.length === 0) return;
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    handleAddTrack({
+      videoId: picked.videoId,
+      title: `${picked.title} — ${picked.artist}`,
+      channel: picked.channel,
+      durationSec: picked.durationSec,
+      source: 'catalog',
+      thumbnailUrl: getYouTubeThumbnailUrl(picked.videoId),
+    });
   };
 
   const handleSearchSubmit = async (e: React.FormEvent) => {
@@ -188,243 +254,185 @@ export function QueueSearchView({
       <button
         type="button"
         onClick={() => setActiveTab(tab)}
-        className={`relative min-h-[48px] px-4 text-lg font-semibold transition-colors ${
-          active ? 'text-white' : 'text-muted hover:text-white'
+        className={`min-h-[46px] px-5 rounded-xl text-base font-bold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan/60 ${
+          active
+            ? 'bg-white text-stage shadow-md'
+            : 'text-slate-300 hover:text-white hover:bg-white/[0.06]'
         }`}
       >
         {label}
-        {active && (
-          <span className="absolute bottom-0 left-3 right-3 h-[2px] rounded-full bg-brand-cyan" />
-        )}
       </button>
     );
   };
 
   return (
-    <div className="flex-1 flex flex-col gap-6 pb-8">
-      {/* Toast limpo de confirmação */}
+    <div className="flex-1 flex flex-col gap-6 pb-10">
+      {/* Toast de confirmação flutuante */}
       {addedToast && (
-        <div className="fixed bottom-6 right-6 z-40 px-5 py-3.5 rounded-xl bg-surface border border-brand-cyan/50 text-white shadow-2xl flex items-center gap-4">
-          <span className="w-2.5 h-2.5 rounded-full bg-brand-cyan shrink-0" />
+        <div className="fixed bottom-6 right-6 z-40 px-5 py-3.5 rounded-2xl bg-[#131320] border border-brand-cyan/60 text-white shadow-[0_12px_40px_rgba(0,0,0,0.75)] flex items-center gap-4">
+          <span className="w-2.5 h-2.5 rounded-full bg-brand-cyan shadow-[0_0_10px_#24e2f5] shrink-0" />
           <span className="text-lg font-semibold max-w-md truncate">
             Na fila: {addedToast}
           </span>
           <button
             type="button"
             onClick={onGoToStage}
-            className="min-h-[44px] px-4 rounded-lg bg-white hover:bg-brand-cyan text-stage font-bold text-base transition-colors shrink-0"
+            className="min-h-[44px] px-4 rounded-xl bg-brand-cyan hover:bg-white text-stage font-bold text-base transition-colors shrink-0"
           >
             Ir ao Palco
           </button>
         </div>
       )}
 
-      {/* Barra "Quem vai cantar?" */}
-      <section className="bg-surface border border-white/10 rounded-2xl p-5 flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+      {/* Barra superior limpa: Quem vai cantar + seletor segmentado */}
+      <section className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex-1 max-w-2xl">
-          <label
-            htmlFor="singer-name-input"
-            className="block text-base uppercase tracking-[0.18em] font-semibold text-muted mb-2"
-          >
-            Quem vai cantar?
-          </label>
-          <input
-            id="singer-name-input"
-            type="text"
-            value={singerInput}
-            onChange={(e) => handleSingerChange(e.target.value)}
-            placeholder="Nome do cantor ou dupla"
-            className="w-full min-h-[54px] px-5 rounded-xl bg-stage border border-white/15 focus:border-brand-cyan focus:outline-none text-2xl text-white placeholder:text-slate-500 transition-colors"
-          />
+          <div className="flex items-center gap-3.5 px-5 min-h-[58px] rounded-2xl bg-[#12121d] border border-white/15 focus-within:border-brand-cyan focus-within:shadow-[0_0_24px_rgba(36,226,245,0.14)] transition-all">
+            <MicIcon />
+            <input
+              id="singer-name-input"
+              type="text"
+              value={singerInput}
+              onChange={(e) => handleSingerChange(e.target.value)}
+              placeholder="Quem vai cantar? (digite seu nome ou dupla)"
+              className="w-full bg-transparent text-xl text-white placeholder:text-slate-400 focus:outline-none"
+            />
+            {singerInput && (
+              <button
+                type="button"
+                onClick={() => handleSingerChange('')}
+                aria-label="Limpar nome"
+                className="text-muted hover:text-white px-2 text-lg"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+
+          {recentSingers.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 mt-2.5">
+              <span className="text-sm text-muted">Na festa:</span>
+              {recentSingers.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  onClick={() => handleSingerChange(name)}
+                  className="px-3 py-1 rounded-full bg-white/[0.06] hover:bg-brand-magenta/20 hover:text-white text-sm font-medium text-slate-300 transition-colors"
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
-        <div className="flex items-center gap-1 border-b border-white/10 self-start lg:self-end">
+        <div className="inline-flex items-center gap-1 p-1.5 rounded-2xl bg-[#12121d] border border-white/10 self-start lg:self-center">
           {sourceTabBtn('catalog', `Catálogo (${CATALOG.length})`)}
           {sourceTabBtn('search', 'YouTube')}
           {sourceTabBtn('url', 'Colar link')}
         </div>
       </section>
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        {/* Coluna principal: fontes de música */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-7 items-start">
+        {/* Coluna principal: Catálogo / Busca / Link */}
         <div className="xl:col-span-8 flex flex-col gap-5">
-          {activeTab === 'search' && (
-            <div className="bg-surface border border-white/10 rounded-2xl p-5 flex flex-col gap-5">
-              <form onSubmit={handleSearchSubmit} className="flex flex-col sm:flex-row gap-3">
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Buscar música ou artista (adicionamos 'karaoke' automaticamente)"
-                  className="flex-1 min-h-[52px] px-5 rounded-xl bg-stage border border-white/15 focus:border-brand-cyan focus:outline-none text-xl text-white placeholder:text-slate-500"
-                />
-                <button
-                  type="submit"
-                  disabled={searching}
-                  className="min-h-[52px] px-7 rounded-xl bg-white hover:bg-brand-cyan disabled:opacity-50 text-stage font-bold text-xl transition-colors"
-                >
-                  {searching ? 'Buscando...' : 'Buscar'}
-                </button>
-              </form>
-
-              {!apiAvailable && !searchError && (
-                <div className="p-4 rounded-xl bg-white/[0.04] border border-white/10 text-slate-200 text-lg flex flex-wrap items-center justify-between gap-3">
-                  <span>
-                    Busca via API não configurada. Use o catálogo local ou cole um link do YouTube.
-                  </span>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('catalog')}
-                      className="min-h-[44px] px-4 rounded-lg bg-white text-stage font-bold text-base"
-                    >
-                      Abrir catálogo
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('url')}
-                      className="min-h-[44px] px-4 rounded-lg bg-white/10 text-white font-semibold text-base"
-                    >
-                      Colar link
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {searchError && (
-                <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-400/35 text-rose-100 text-lg flex flex-wrap items-center justify-between gap-3">
-                  <span>{searchError}</span>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('catalog')}
-                      className="min-h-[44px] px-4 rounded-lg bg-white/15 hover:bg-white/20 text-white font-semibold text-base"
-                    >
-                      Ir ao catálogo
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('url')}
-                      className="min-h-[44px] px-4 rounded-lg bg-white/15 hover:bg-white/20 text-white font-semibold text-base"
-                    >
-                      Colar link
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {searchFromCache && searchResults.length > 0 && (
-                <p className="text-base text-muted">
-                  Resultados servidos do cache local (24h).
-                </p>
-              )}
-
-              {hasSearched && !searching && !searchError && searchResults.length === 0 && (
-                <p className="text-xl text-muted py-4">
-                  Nenhum vídeo embutível encontrado para “{searchQuery}”.
-                </p>
-              )}
-
-              {searchResults.length > 0 && (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {searchResults.map((track) => (
-                    <article
-                      key={track.videoId}
-                      className="rounded-xl bg-stage border border-white/10 hover:border-white/20 overflow-hidden flex flex-col justify-between transition-colors"
-                    >
-                      <div>
-                        <div className="relative aspect-video bg-black">
-                          <img
-                            src={track.thumbnailUrl || getYouTubeThumbnailUrl(track.videoId)}
-                            alt={track.title}
-                            loading="lazy"
-                            className="w-full h-full object-cover"
-                          />
-                          {track.durationSec && (
-                            <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/85 text-white font-mono text-base tabular-nums">
-                              {formatDuration(track.durationSec)}
-                            </span>
-                          )}
-                        </div>
-                        <div className="p-3.5">
-                          <h3 className="font-semibold text-lg text-white line-clamp-2 leading-snug">
-                            {track.title}
-                          </h3>
-                          {track.channel && (
-                            <p className="text-base text-muted truncate mt-1">{track.channel}</p>
-                          )}
-                        </div>
-                      </div>
-                      <div className="p-3.5 pt-0">
-                        <button
-                          type="button"
-                          onClick={() => handleAddTrack(track)}
-                          className="w-full min-h-[44px] rounded-lg bg-white/[0.08] hover:bg-white hover:text-stage text-white font-semibold text-lg transition-colors"
-                        >
-                          Adicionar à fila
-                        </button>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
+          {/* ABA CATÁLOGO — estilo jukebox horizontal moderno */}
           {activeTab === 'catalog' && (
-            <div className="bg-surface border border-white/10 rounded-2xl p-5 flex flex-col gap-4">
-              <input
-                type="text"
-                value={catalogFilter}
-                onChange={(e) => setCatalogFilter(e.target.value)}
-                placeholder="Filtrar por música, artista ou estilo..."
-                className="w-full min-h-[50px] px-5 rounded-xl bg-stage border border-white/15 focus:border-brand-cyan focus:outline-none text-xl text-white placeholder:text-slate-500"
-              />
+            <div className="flex flex-col gap-5">
+              {/* Busca local + Surpresa */}
+              <div className="flex flex-col sm:flex-row gap-3">
+                <div className="flex-1 flex items-center gap-3 px-4 min-h-[52px] rounded-xl bg-[#12121d] border border-white/12 focus-within:border-brand-magenta/70 transition-colors">
+                  <SearchIcon />
+                  <input
+                    type="text"
+                    value={catalogFilter}
+                    onChange={(e) => setCatalogFilter(e.target.value)}
+                    placeholder={`Procurar nas ${CATALOG.length} músicas por título, artista ou estilo...`}
+                    className="w-full bg-transparent text-lg text-white placeholder:text-slate-500 focus:outline-none"
+                  />
+                  {catalogFilter && (
+                    <button
+                      type="button"
+                      onClick={() => setCatalogFilter('')}
+                      className="text-muted hover:text-white px-2 text-base"
+                    >
+                      Limpar
+                    </button>
+                  )}
+                </div>
 
-              <div className="flex flex-wrap gap-2">
-                {availableTags.map((tag) => (
-                  <button
-                    key={tag}
-                    type="button"
-                    onClick={() => setSelectedTag(tag)}
-                    className={`min-h-[44px] px-4 rounded-lg text-base font-semibold capitalize transition-colors ${
-                      selectedTag === tag
-                        ? 'bg-white text-stage'
-                        : 'bg-white/[0.04] hover:bg-white/[0.09] text-slate-300 border border-white/10'
-                    }`}
-                  >
-                    {tag}
-                  </button>
-                ))}
+                <button
+                  type="button"
+                  onClick={handlePickRandom}
+                  className="min-h-[52px] px-6 rounded-xl bg-gradient-to-r from-brand-magenta/90 to-fuchsia-600 hover:brightness-110 text-white font-bold text-lg transition-all shadow-[0_0_24px_rgba(236,61,184,0.25)] shrink-0"
+                >
+                  Música surpresa
+                </button>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {filteredCatalog.map((entry) => (
-                  <article
-                    key={entry.videoId}
-                    className="rounded-xl bg-stage border border-white/10 hover:border-white/25 overflow-hidden flex flex-col justify-between transition-colors"
-                  >
-                    <div>
-                      <div className="relative aspect-video bg-black">
+              {/* Chips de gênero */}
+              <div className="flex flex-wrap items-center gap-2">
+                {availableTags.map((tag) => {
+                  const active = selectedTag === tag;
+                  return (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => setSelectedTag(tag)}
+                      className={`min-h-[42px] px-4 rounded-full text-base font-semibold capitalize transition-all ${
+                        active
+                          ? 'bg-brand-cyan text-stage shadow-[0_0_18px_rgba(36,226,245,0.3)]'
+                          : 'bg-white/[0.05] hover:bg-white/[0.11] text-slate-300 border border-white/[0.08]'
+                      }`}
+                    >
+                      {tag}
+                    </button>
+                  );
+                })}
+                <span className="ml-auto text-base text-muted tabular-nums">
+                  {filteredCatalog.length} {filteredCatalog.length === 1 ? 'música' : 'músicas'}
+                </span>
+              </div>
+
+              {/* Grid 2 colunas de faixas horizontais limpas */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                {filteredCatalog.map((entry) => {
+                  const added = justAddedId === entry.videoId;
+                  const primaryTag = entry.tags[0];
+                  return (
+                    <article
+                      key={entry.videoId}
+                      className="group rounded-2xl bg-[#11111b] hover:bg-[#171726] border border-white/[0.08] hover:border-brand-cyan/40 p-3 flex items-center gap-3.5 transition-all"
+                    >
+                      <div className="relative w-32 aspect-video rounded-xl overflow-hidden bg-black shrink-0">
                         <img
                           src={getYouTubeThumbnailUrl(entry.videoId)}
                           alt={`${entry.title} — ${entry.artist}`}
                           loading="lazy"
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-cover opacity-85 group-hover:opacity-100 group-hover:scale-105 transition-all duration-300"
                         />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/15" />
                         {entry.durationSec && (
-                          <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/85 text-white font-mono text-base tabular-nums">
+                          <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/80 text-white font-mono text-xs font-semibold tabular-nums">
                             {formatDuration(entry.durationSec)}
                           </span>
                         )}
                       </div>
-                      <div className="p-3.5">
-                        <h3 className="font-bold text-lg text-white line-clamp-1">{entry.title}</h3>
-                        <p className="text-base text-brand-cyan line-clamp-1">{entry.artist}</p>
-                        <p className="text-base text-muted line-clamp-1 mt-0.5">{entry.channel}</p>
+
+                      <div className="min-w-0 flex-1">
+                        <h3 className="font-bold text-lg text-white line-clamp-1 leading-snug group-hover:text-brand-cyan transition-colors">
+                          {entry.title}
+                        </h3>
+                        <p className="text-base text-slate-300 line-clamp-1 mt-0.5">
+                          {entry.artist}
+                        </p>
+                        {primaryTag && (
+                          <span className="inline-block mt-1.5 px-2.5 py-0.5 rounded-md bg-white/[0.06] text-xs font-semibold uppercase tracking-wider text-muted">
+                            {primaryTag}
+                          </span>
+                        )}
                       </div>
-                    </div>
-                    <div className="p-3.5 pt-0">
+
                       <button
                         type="button"
                         onClick={() =>
@@ -437,41 +445,181 @@ export function QueueSearchView({
                             thumbnailUrl: getYouTubeThumbnailUrl(entry.videoId),
                           })
                         }
-                        className="w-full min-h-[44px] rounded-lg bg-white/[0.08] hover:bg-white hover:text-stage text-white font-semibold text-lg transition-colors"
+                        className={`min-h-[46px] px-4 rounded-xl font-bold text-base shrink-0 transition-all ${
+                          added
+                            ? 'bg-emerald-400 text-stage'
+                            : 'bg-white/[0.09] hover:bg-white text-white hover:text-stage'
+                        }`}
                       >
-                        Adicionar à fila
+                        {added ? 'Na fila' : '+ Fila'}
                       </button>
-                    </div>
-                  </article>
-                ))}
+                    </article>
+                  );
+                })}
               </div>
 
               {filteredCatalog.length === 0 && (
-                <p className="text-xl text-muted py-4">
-                  Nenhuma música no catálogo corresponde a esse filtro.
-                </p>
+                <div className="py-12 text-center rounded-2xl bg-[#11111b] border border-white/10">
+                  <p className="text-xl text-white font-semibold">
+                    Nenhuma música encontrada no catálogo.
+                  </p>
+                  <p className="text-base text-muted mt-1">
+                    Tente outro termo ou cole o link do YouTube na aba ao lado.
+                  </p>
+                </div>
               )}
             </div>
           )}
 
+          {/* ABA BUSCA YOUTUBE API */}
+          {activeTab === 'search' && (
+            <div className="flex flex-col gap-5">
+              <form onSubmit={handleSearchSubmit} className="flex flex-col sm:flex-row gap-3">
+                <div className="flex-1 flex items-center gap-3 px-4 min-h-[54px] rounded-xl bg-[#12121d] border border-white/15 focus-within:border-brand-cyan transition-colors">
+                  <SearchIcon />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Buscar música ou artista (adicionamos 'karaoke' automaticamente)"
+                    className="w-full bg-transparent text-xl text-white placeholder:text-slate-500 focus:outline-none"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={searching}
+                  className="min-h-[54px] px-8 rounded-xl bg-white hover:bg-brand-cyan disabled:opacity-50 text-stage font-bold text-xl transition-colors"
+                >
+                  {searching ? 'Buscando...' : 'Buscar'}
+                </button>
+              </form>
+
+              {!apiAvailable && !searchError && (
+                <div className="p-5 rounded-2xl bg-[#12121d] border border-white/10 text-slate-200 text-lg flex flex-wrap items-center justify-between gap-4">
+                  <span>
+                    Busca via API não configurada. Use o catálogo com {CATALOG.length} músicas ou cole um link do YouTube.
+                  </span>
+                  <div className="flex gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('catalog')}
+                      className="min-h-[44px] px-5 rounded-xl bg-white text-stage font-bold text-base"
+                    >
+                      Abrir catálogo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('url')}
+                      className="min-h-[44px] px-5 rounded-xl bg-white/10 text-white font-semibold text-base"
+                    >
+                      Colar link
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {searchError && (
+                <div className="p-5 rounded-2xl bg-rose-500/10 border border-rose-400/35 text-rose-100 text-lg flex flex-wrap items-center justify-between gap-3">
+                  <span>{searchError}</span>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('catalog')}
+                      className="min-h-[44px] px-4 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-base"
+                    >
+                      Ir ao catálogo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('url')}
+                      className="min-h-[44px] px-4 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-base"
+                    >
+                      Colar link
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {searchFromCache && searchResults.length > 0 && (
+                <p className="text-base text-muted">
+                  Resultados carregados do cache local (24h).
+                </p>
+              )}
+
+              {hasSearched && !searching && !searchError && searchResults.length === 0 && (
+                <p className="text-xl text-muted py-4">
+                  Nenhum vídeo embutível encontrado para “{searchQuery}”.
+                </p>
+              )}
+
+              {searchResults.length > 0 && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  {searchResults.map((track) => {
+                    const added = justAddedId === track.videoId;
+                    return (
+                      <article
+                        key={track.videoId}
+                        className="group rounded-2xl bg-[#11111b] hover:bg-[#171726] border border-white/[0.08] hover:border-brand-cyan/40 p-3 flex items-center gap-3.5 transition-all"
+                      >
+                        <div className="relative w-32 aspect-video rounded-xl overflow-hidden bg-black shrink-0">
+                          <img
+                            src={track.thumbnailUrl || getYouTubeThumbnailUrl(track.videoId)}
+                            alt={track.title}
+                            loading="lazy"
+                            className="w-full h-full object-cover opacity-85 group-hover:opacity-100 transition-opacity"
+                          />
+                          {track.durationSec && (
+                            <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/80 text-white font-mono text-xs tabular-nums">
+                              {formatDuration(track.durationSec)}
+                            </span>
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="font-bold text-lg text-white line-clamp-2 leading-snug">
+                            {track.title}
+                          </h3>
+                          {track.channel && (
+                            <p className="text-sm text-muted truncate mt-1">{track.channel}</p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleAddTrack(track)}
+                          className={`min-h-[46px] px-4 rounded-xl font-bold text-base shrink-0 transition-all ${
+                            added
+                              ? 'bg-emerald-400 text-stage'
+                              : 'bg-white/[0.09] hover:bg-white text-white hover:text-stage'
+                          }`}
+                        >
+                          {added ? 'Na fila' : '+ Fila'}
+                        </button>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ABA COLAR LINK / ID */}
           {activeTab === 'url' && (
             <form
               onSubmit={handleAddByUrl}
-              className="bg-surface border border-white/10 rounded-2xl p-6 flex flex-col gap-5"
+              className="bg-[#11111b] border border-white/10 rounded-2xl p-6 flex flex-col gap-5"
             >
               <div>
                 <h2 className="font-display text-2xl text-white">
                   Colar link ou ID do YouTube
                 </h2>
                 <p className="text-lg text-muted mt-1">
-                  Funciona mesmo sem chave da API ou com cota esgotada.
+                  Adicione qualquer karaokê do YouTube direto pela URL, mesmo sem API.
                 </p>
               </div>
 
               <div>
                 <label
                   htmlFor="yt-url-input"
-                  className="block text-base uppercase tracking-[0.14em] font-semibold text-muted mb-2"
+                  className="block text-sm uppercase tracking-[0.16em] font-semibold text-muted mb-2"
                 >
                   URL do vídeo ou ID
                 </label>
@@ -484,14 +632,14 @@ export function QueueSearchView({
                     setUrlError(null);
                   }}
                   placeholder="https://www.youtube.com/watch?v=... ou youtu.be/..."
-                  className="w-full min-h-[52px] px-5 rounded-xl bg-stage border border-white/15 focus:border-brand-cyan focus:outline-none text-xl text-white placeholder:text-slate-500"
+                  className="w-full min-h-[54px] px-5 rounded-xl bg-stage border border-white/15 focus:border-brand-cyan focus:outline-none text-xl text-white placeholder:text-slate-500"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="yt-title-input"
-                  className="block text-base uppercase tracking-[0.14em] font-semibold text-muted mb-2"
+                  className="block text-sm uppercase tracking-[0.16em] font-semibold text-muted mb-2"
                 >
                   Título da música (opcional)
                 </label>
@@ -501,7 +649,7 @@ export function QueueSearchView({
                   value={urlTitleInput}
                   onChange={(e) => setUrlTitleInput(e.target.value)}
                   placeholder="Detectamos automaticamente se ficar em branco"
-                  className="w-full min-h-[52px] px-5 rounded-xl bg-stage border border-white/15 focus:border-brand-cyan focus:outline-none text-xl text-white placeholder:text-slate-500"
+                  className="w-full min-h-[54px] px-5 rounded-xl bg-stage border border-white/15 focus:border-brand-cyan focus:outline-none text-xl text-white placeholder:text-slate-500"
                 />
               </div>
 
@@ -515,7 +663,7 @@ export function QueueSearchView({
                 <button
                   type="submit"
                   disabled={addingUrl}
-                  className="min-h-[52px] px-8 rounded-xl bg-white hover:bg-brand-cyan disabled:opacity-50 text-stage font-bold text-xl transition-colors"
+                  className="min-h-[54px] px-8 rounded-xl bg-white hover:bg-brand-cyan disabled:opacity-50 text-stage font-bold text-xl transition-colors"
                 >
                   {addingUrl ? 'Adicionando...' : 'Adicionar à fila'}
                 </button>
@@ -524,36 +672,40 @@ export function QueueSearchView({
           )}
         </div>
 
-        {/* Coluna lateral: Fila reordenável */}
-        <aside className="xl:col-span-4 bg-surface border border-white/10 rounded-2xl p-5 flex flex-col gap-4">
-          <div className="flex items-center justify-between gap-3 pb-3 border-b border-white/10">
-            <h2 className="font-display text-2xl text-white tabular-nums">
-              Fila ({queue.length})
-            </h2>
-            {queue.length > 0 && (
-              <button
-                type="button"
-                onClick={onGoToStage}
-                className="min-h-[44px] px-4 rounded-xl bg-white hover:bg-brand-cyan text-stage font-bold text-base transition-colors"
-              >
-                Ir ao Palco
-              </button>
-            )}
-          </div>
+        {/* Coluna lateral fixa: Fila de apresentações */}
+        <aside className="xl:col-span-4 xl:sticky xl:top-6 rounded-2xl bg-[#11111b] border border-white/10 overflow-hidden shadow-2xl">
+          <div className="h-[3px] w-full bg-gradient-to-r from-brand-magenta to-brand-cyan" />
 
-          {queue.length === 0 ? (
-            <div className="py-10 text-center rounded-xl bg-stage border border-dashed border-white/12 px-4">
-              <p className="text-xl text-white font-medium">Fila vazia</p>
-              <p className="text-base text-muted mt-1">
-                Adicione músicas pelo catálogo, busca ou link.
-              </p>
+          <div className="p-5 flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display text-2xl text-white tabular-nums">
+                  Fila ({queue.length})
+                </h2>
+                <p className="text-sm text-muted">
+                  {queue.length > 1 ? 'Arraste para mudar a ordem' : 'Sequência do palco'}
+                </p>
+              </div>
+              {queue.length > 0 && (
+                <button
+                  type="button"
+                  onClick={onGoToStage}
+                  className="min-h-[44px] px-5 rounded-xl bg-white hover:bg-brand-cyan text-stage font-bold text-base transition-colors"
+                >
+                  Ir ao Palco
+                </button>
+              )}
             </div>
-          ) : (
-            <>
-              <p className="text-base text-muted">
-                Arraste os itens para alterar a ordem.
-              </p>
-              <ul className="flex flex-col gap-2.5">
+
+            {queue.length === 0 ? (
+              <div className="py-12 text-center rounded-xl bg-stage/70 border border-dashed border-white/12 px-5 flex flex-col items-center gap-3">
+                <p className="text-xl text-white font-semibold">Nenhuma música na fila</p>
+                <p className="text-base text-muted">
+                  Escolha uma música ao lado ou clique em <strong className="text-white">Música surpresa</strong>.
+                </p>
+              </div>
+            ) : (
+              <ul className="flex flex-col gap-2.5 max-h-[68vh] overflow-y-auto pr-1">
                 {queue.map((item, idx) => {
                   const isCurrent = item.id === currentItemId;
                   const isOver = dragOverIndex === idx && dragIndex !== idx;
@@ -582,10 +734,10 @@ export function QueueSearchView({
                         setDragIndex(null);
                         setDragOverIndex(null);
                       }}
-                      className={`p-3.5 rounded-xl border transition-colors cursor-grab active:cursor-grabbing ${
+                      className={`p-3.5 rounded-xl border transition-all cursor-grab active:cursor-grabbing ${
                         isCurrent
-                          ? 'bg-brand-magenta/[0.08] border-brand-magenta/50'
-                          : 'bg-stage border-white/10'
+                          ? 'bg-brand-magenta/[0.1] border-brand-magenta/55 shadow-[0_0_20px_rgba(236,61,184,0.12)]'
+                          : 'bg-stage/80 border-white/[0.08] hover:border-white/20'
                       } ${isOver ? 'ring-2 ring-brand-cyan' : ''}`}
                     >
                       <div className="flex items-start gap-2.5">
@@ -594,19 +746,19 @@ export function QueueSearchView({
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
-                            <span className="font-mono text-base text-muted tabular-nums">
+                            <span className="font-mono text-base text-brand-cyan tabular-nums font-bold">
                               {String(idx + 1).padStart(2, '0')}
                             </span>
                             <span className="font-bold text-lg text-white truncate">
                               {item.singer.name}
                             </span>
                             {isCurrent && (
-                              <span className="px-2 py-0.5 rounded bg-brand-magenta/20 text-brand-magenta font-semibold text-sm uppercase tracking-wider shrink-0">
+                              <span className="px-2 py-0.5 rounded bg-brand-magenta text-white font-bold text-xs uppercase tracking-wider shrink-0">
                                 No palco
                               </span>
                             )}
                           </div>
-                          <p className="text-base text-muted truncate mt-0.5">
+                          <p className="text-base text-slate-300 truncate mt-0.5">
                             {item.track.title}
                           </p>
                         </div>
@@ -617,7 +769,7 @@ export function QueueSearchView({
                           <button
                             type="button"
                             onClick={() => onPlayNow(item.id)}
-                            className="min-h-[44px] px-3.5 rounded-lg bg-white/[0.08] hover:bg-white hover:text-stage text-white text-base font-semibold transition-colors"
+                            className="min-h-[44px] px-3.5 rounded-lg bg-white/[0.09] hover:bg-white hover:text-stage text-white text-sm font-bold transition-colors"
                           >
                             Tocar agora
                           </button>
@@ -627,7 +779,7 @@ export function QueueSearchView({
                             type="button"
                             onClick={() => onReorderQueue(idx, idx - 1)}
                             aria-label="Mover para cima"
-                            className="min-h-[44px] min-w-[44px] rounded-lg bg-white/[0.04] hover:bg-white/12 text-slate-200 text-lg"
+                            className="min-h-[44px] min-w-[44px] rounded-lg bg-white/[0.05] hover:bg-white/15 text-slate-200 text-lg"
                           >
                             ↑
                           </button>
@@ -637,7 +789,7 @@ export function QueueSearchView({
                             type="button"
                             onClick={() => onReorderQueue(idx, idx + 1)}
                             aria-label="Mover para baixo"
-                            className="min-h-[44px] min-w-[44px] rounded-lg bg-white/[0.04] hover:bg-white/12 text-slate-200 text-lg"
+                            className="min-h-[44px] min-w-[44px] rounded-lg bg-white/[0.05] hover:bg-white/15 text-slate-200 text-lg"
                           >
                             ↓
                           </button>
@@ -645,7 +797,7 @@ export function QueueSearchView({
                         <button
                           type="button"
                           onClick={() => onRemoveFromQueue(item.id)}
-                          className="min-h-[44px] px-3.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/25 text-rose-200 text-base font-semibold ml-auto transition-colors"
+                          className="min-h-[44px] px-3.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/25 text-rose-200 text-sm font-semibold ml-auto transition-colors"
                         >
                           Remover
                         </button>
@@ -654,8 +806,8 @@ export function QueueSearchView({
                   );
                 })}
               </ul>
-            </>
-          )}
+            )}
+          </div>
         </aside>
       </div>
     </div>

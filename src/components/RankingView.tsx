@@ -9,11 +9,11 @@ type RankingViewProps = {
 };
 
 const BADGE_PILL: Record<Badge, string> = {
-  AFINADÍSSIMO: 'bg-brand-cyan/15 text-brand-cyan border-brand-cyan/40',
-  'FOLE DE GAITA': 'bg-brand-magenta/15 text-brand-magenta border-brand-magenta/40',
-  MARATONISTA: 'bg-emerald-400/15 text-emerald-300 border-emerald-400/40',
-  'ALMA DA FESTA': 'bg-amber-300/15 text-amber-200 border-amber-300/40',
-  CORAGEM: 'bg-rose-400/15 text-rose-200 border-rose-400/40',
+  AFINADÍSSIMO: 'bg-brand-cyan/15 text-brand-cyan border-brand-cyan/45',
+  'FOLE DE GAITA': 'bg-brand-magenta/15 text-brand-magenta border-brand-magenta/45',
+  MARATONISTA: 'bg-emerald-400/15 text-emerald-300 border-emerald-400/45',
+  'ALMA DA FESTA': 'bg-amber-300/15 text-amber-200 border-amber-300/45',
+  CORAGEM: 'bg-rose-400/15 text-rose-200 border-rose-400/45',
 };
 
 export function RankingView({ session, onEndSession, onBackToStage }: RankingViewProps) {
@@ -57,36 +57,36 @@ export function RankingView({ session, onEndSession, onBackToStage }: RankingVie
     URL.revokeObjectURL(url);
   };
 
-  // Pódio arquitetural escalonado: 2º (esquerda), 1º (centro), 3º (direita) — sem logo
+  // Pódio escalonado: 2º (esquerda), 1º (centro), 3º (direita) — sem logo
   const podiumSlots = [
     {
       rank: '02',
-      label: '2º lugar',
       item: podium[1],
-      heightClass: 'min-h-[215px]',
-      borderClass: 'border-slate-300/35',
+      heightClass: 'min-h-[220px]',
+      topBar: 'bg-slate-300',
       rankColor: 'text-slate-300',
+      glow: '',
     },
     {
       rank: '01',
-      label: '1º lugar',
       item: podium[0],
-      heightClass: 'min-h-[268px]',
-      borderClass: 'border-amber-300/60',
+      heightClass: 'min-h-[275px]',
+      topBar: 'bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-400',
       rankColor: 'text-amber-300',
+      glow: 'shadow-[0_0_45px_rgba(251,191,36,0.12)] border-amber-300/40',
     },
     {
       rank: '03',
-      label: '3º lugar',
       item: podium[2],
-      heightClass: 'min-h-[190px]',
-      borderClass: 'border-orange-400/35',
+      heightClass: 'min-h-[195px]',
+      topBar: 'bg-orange-400',
       rankColor: 'text-orange-300',
+      glow: '',
     },
   ];
 
   return (
-    <div className="flex-1 flex flex-col gap-6 pb-10">
+    <div className="flex-1 flex flex-col gap-7 pb-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-4xl md:text-5xl text-white">
@@ -111,7 +111,7 @@ export function RankingView({ session, onEndSession, onBackToStage }: RankingVie
             <button
               type="button"
               onClick={() => setConfirmEnd(true)}
-              className="min-h-[48px] px-5 rounded-xl bg-white/[0.05] hover:bg-rose-500/20 border border-white/12 hover:border-rose-400/40 text-slate-200 hover:text-rose-200 font-semibold text-lg transition-colors"
+              className="min-h-[48px] px-5 rounded-xl bg-white/[0.06] hover:bg-rose-500/20 border border-white/12 hover:border-rose-400/40 text-slate-200 hover:text-rose-200 font-semibold text-lg transition-colors"
             >
               Encerrar sessão
             </button>
@@ -140,7 +140,7 @@ export function RankingView({ session, onEndSession, onBackToStage }: RankingVie
       </div>
 
       {session.history.length === 0 ? (
-        <div className="flex-1 flex flex-col items-center justify-center text-center py-16 bg-surface border border-white/10 rounded-2xl gap-5">
+        <div className="flex-1 flex flex-col items-center justify-center text-center py-16 bg-[#11111b] border border-white/10 rounded-2xl gap-5">
           <p className="font-display text-3xl text-white">Nenhuma apresentação ainda</p>
           <p className="text-xl text-muted">
             Assim que a primeira música terminar, o pódio e o placar aparecem aqui.
@@ -148,14 +148,14 @@ export function RankingView({ session, onEndSession, onBackToStage }: RankingVie
           <button
             type="button"
             onClick={onBackToStage}
-            className="min-h-[50px] px-7 rounded-xl bg-white hover:bg-brand-cyan text-stage font-bold text-xl transition-colors"
+            className="min-h-[52px] px-8 rounded-xl bg-white hover:bg-brand-cyan text-stage font-bold text-xl transition-colors"
           >
             Voltar ao Palco
           </button>
         </div>
       ) : (
         <>
-          {/* Pódio animado (1º, 2º, 3º) — protagonismo total dos cantores */}
+          {/* Pódio animado */}
           {podium.length > 0 && (
             <section className="grid grid-cols-1 md:grid-cols-3 gap-5 items-end pt-2">
               {podiumSlots.map((slot, idx) => {
@@ -168,35 +168,38 @@ export function RankingView({ session, onEndSession, onBackToStage }: RankingVie
                     initial={{ y: 30, opacity: 0 }}
                     animate={{ y: 0, opacity: 1 }}
                     transition={{ delay: idx * 0.1, type: 'spring', stiffness: 200, damping: 22 }}
-                    className={`relative overflow-hidden rounded-2xl bg-surface border ${slot.borderClass} p-6 flex flex-col justify-between gap-4 ${slot.heightClass}`}
+                    className={`relative overflow-hidden rounded-2xl bg-[#11111b] border border-white/12 flex flex-col justify-between ${slot.heightClass} ${slot.glow}`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className={`font-display text-2xl tabular-nums ${slot.rankColor}`}>
-                        {slot.rank}
-                      </span>
-                      {slot.item.badge && (
-                        <span
-                          className={`px-3 py-1 rounded-full border text-sm font-bold tracking-wider ${BADGE_PILL[slot.item.badge]}`}
-                        >
-                          {slot.item.badge}
+                    <div className={`h-1.5 w-full ${slot.topBar}`} />
+                    <div className="p-6 flex-1 flex flex-col justify-between gap-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={`font-display text-3xl tabular-nums ${slot.rankColor}`}>
+                          {slot.rank}
                         </span>
-                      )}
-                    </div>
+                        {slot.item.badge && (
+                          <span
+                            className={`px-3 py-1 rounded-full border text-xs font-bold tracking-wider ${BADGE_PILL[slot.item.badge]}`}
+                          >
+                            {slot.item.badge}
+                          </span>
+                        )}
+                      </div>
 
-                    <div>
-                      <h2 className="font-display text-3xl text-white truncate">
-                        {slot.item.singer.name}
-                      </h2>
-                      <p className="text-lg text-muted truncate mt-1">
-                        {slot.item.track.title}
-                      </p>
-                    </div>
+                      <div>
+                        <h2 className="font-display text-3xl text-white truncate">
+                          {slot.item.singer.name}
+                        </h2>
+                        <p className="text-lg text-slate-300 truncate mt-1">
+                          {slot.item.track.title}
+                        </p>
+                      </div>
 
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="font-display text-6xl text-white tabular-nums leading-none">
-                        {slot.item.score}
-                      </span>
-                      <span className="text-xl text-muted font-medium">/100</span>
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="font-display text-6xl text-white tabular-nums leading-none">
+                          {slot.item.score}
+                        </span>
+                        <span className="text-xl text-muted font-medium">/100</span>
+                      </div>
                     </div>
                   </motion.div>
                 );
@@ -204,12 +207,12 @@ export function RankingView({ session, onEndSession, onBackToStage }: RankingVie
             </section>
           )}
 
-          {/* Tabela completa da sessão */}
-          <section className="bg-surface border border-white/10 rounded-2xl overflow-hidden">
+          {/* Tabela completa */}
+          <section className="bg-[#11111b] border border-white/10 rounded-2xl overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-white/10 bg-black/35 text-muted text-base uppercase tracking-[0.16em]">
+                  <tr className="border-b border-white/10 bg-black/35 text-muted text-sm uppercase tracking-[0.18em]">
                     <th className="py-4 px-5">#</th>
                     <th className="py-4 px-5">Cantor</th>
                     <th className="py-4 px-5">Música</th>
@@ -229,9 +232,17 @@ export function RankingView({ session, onEndSession, onBackToStage }: RankingVie
                       </td>
                       <td className="py-4 px-5">
                         {perf.status === 'scored' && perf.score !== null ? (
-                          <span className="font-display text-3xl text-brand-cyan tabular-nums">
-                            {perf.score}
-                          </span>
+                          <div className="flex items-center gap-3.5">
+                            <span className="font-display text-3xl text-brand-cyan tabular-nums w-14">
+                              {perf.score}
+                            </span>
+                            <div className="hidden sm:block w-28 h-2 rounded-full bg-white/10 overflow-hidden">
+                              <div
+                                className="h-full rounded-full bg-gradient-to-r from-brand-magenta to-brand-cyan"
+                                style={{ width: `${perf.score}%` }}
+                              />
+                            </div>
+                          </div>
                         ) : perf.status === 'unembeddable' ? (
                           <span className="px-3 py-1 rounded-lg bg-rose-500/15 text-rose-200 text-base font-semibold">
                             Não embutível
@@ -245,7 +256,7 @@ export function RankingView({ session, onEndSession, onBackToStage }: RankingVie
                       <td className="py-4 px-5">
                         {perf.badge ? (
                           <span
-                            className={`inline-block px-3.5 py-1 rounded-full border text-base font-bold tracking-wide ${BADGE_PILL[perf.badge]}`}
+                            className={`inline-block px-3.5 py-1 rounded-full border text-sm font-bold tracking-wider ${BADGE_PILL[perf.badge]}`}
                           >
                             {perf.badge}
                           </span>

@@ -107,7 +107,7 @@ export function computePerformanceScore(params: {
       energy: 0,
     };
     return {
-      score: 55,
+      score: 0,
       breakdown: empty,
       badge: 'CORAGEM',
       monotoneCapped: false,
@@ -135,7 +135,7 @@ export function computePerformanceScore(params: {
   // 1. Presença (30%): % de frames de voz dentro da janela de performance
   const presence = totalWindowFrames > 0 ? clamp(voiceFrameCount / totalWindowFrames, 0, 1) : 0;
 
-  // Se praticamente ninguém cantou, evita falsos positivos em estabilidade/constância
+  // Silêncio total ou quase nenhuma voz: nota proporcionalmente baixa (0 a ~15)
   if (voiceFrameCount < 8) {
     const silentBreakdown: ScoreBreakdown = {
       presence,
@@ -144,8 +144,7 @@ export function computePerformanceScore(params: {
       consistency: 0,
       energy: 0,
     };
-    const raw = presence * 0.3;
-    const score = clamp(Math.round(55 + 40 * raw), 0, 100);
+    const score = voiceFrameCount === 0 ? 0 : clamp(Math.round(presence * 180), 1, 18);
     return {
       score,
       breakdown: silentBreakdown,
@@ -257,8 +256,8 @@ export function computePerformanceScore(params: {
     energy,
   };
 
-  // Fórmula principal: raw = Σ(métrica × peso) -> score = clamp(round(55 + 40 × raw), 0, 100)
-  // Pequeno ajuste acima de 0.95 para permitir 97+ em performances excepcionais (raro).
+  // Fórmula principal: raw = Σ(métrica × peso) -> 55 + 40 × raw (com bônus até 100 se raw > 0.92)
+  // Se cantou muito pouco (presença < 20%), reduz suavemente para notas baixas em vez de dar 55+ de graça.
   const raw =
     presence * 0.3 +
     stability * 0.25 +
@@ -266,8 +265,10 @@ export function computePerformanceScore(params: {
     consistency * 0.15 +
     energy * 0.1;
 
-  const excellenceBonus = raw > 0.92 ? (raw - 0.92) * 50 : 0;
-  let score = clamp(Math.round(55 + 40 * raw + excellenceBonus), 0, 100);
+  const excellenceBonus = raw > 0.92 ? (raw - 0.92) * 62.5 : 0;
+  const partyScore = 55 + 40 * raw + excellenceBonus;
+  const activityFactor = presence < 0.2 ? 0.2 + 0.8 * (presence / 0.2) : 1;
+  let score = clamp(Math.round(partyScore * activityFactor), 0, 100);
 
   // Antifraude — Monotonia (seção 6.4):
   // Se Alcance < 0.1 e Presença > 0.9 (ou gritando uma nota contínua), aplica teto de 70.

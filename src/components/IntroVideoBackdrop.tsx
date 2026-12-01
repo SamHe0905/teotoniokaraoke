@@ -16,7 +16,6 @@ async function checkVideoExists(url: string): Promise<boolean> {
     const res = await fetch(url, { method: 'HEAD' });
     if (!res.ok) return false;
     const ct = res.headers.get('content-type') ?? '';
-    // Em SPAs (ex: Vercel rewrites), 404 pode responder text/html; garante que é vídeo real
     return ct.startsWith('video/') || ct === 'application/octet-stream' || ct === '';
   } catch {
     return false;
@@ -40,14 +39,6 @@ function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
-/**
- * Fundo de vídeo da tela de abertura do Palco (seção 5 do PROMPT-ASSETS.md):
- * - Toca `/intro-start.mp4` uma vez (acendendo o neon) e transiciona para `/intro.mp4` em loop.
- * - Se só `/intro.mp4` existir, toca diretamente em loop.
- * - Se nenhum arquivo existir ou houver erro, cai silenciosamente para o gradiente radial.
- * - Respeita `prefers-reduced-motion: reduce`.
- * - Pausa todos os vídeos quando `active` é false (não rouba CPU do áudio na performance).
- */
 export function IntroVideoBackdrop({ active }: IntroVideoBackdropProps) {
   const reducedMotion = usePrefersReducedMotion();
   const [availability, setAvailability] = useState<VideoAvailability>({
@@ -81,7 +72,6 @@ export function IntroVideoBackdrop({ active }: IntroVideoBackdropProps) {
     };
   }, [reducedMotion]);
 
-  // Controla play/pause explícito conforme `active` e `phase`
   useEffect(() => {
     const startEl = startVideoRef.current;
     const loopEl = loopVideoRef.current;
@@ -94,16 +84,13 @@ export function IntroVideoBackdrop({ active }: IntroVideoBackdropProps) {
 
     if (phase === 'start' && availability.hasStart) {
       loopEl?.pause();
-      void startEl?.play().catch(() => {
-        // autoplay bloqueado sem gesto — poster permanece limpo
-      });
+      void startEl?.play().catch(() => {});
     } else if (availability.hasLoop) {
       startEl?.pause();
       void loopEl?.play().catch(() => {});
     }
   }, [active, phase, availability.hasStart, availability.hasLoop, reducedMotion, failed]);
 
-  // Garante pausa ao desmontar
   useEffect(() => {
     return () => {
       startVideoRef.current?.pause();
@@ -126,7 +113,6 @@ export function IntroVideoBackdrop({ active }: IntroVideoBackdropProps) {
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 overflow-hidden bg-stage"
     >
-      {/* Vídeo de abertura: acende o neon uma vez */}
       {availability.hasStart && phase === 'start' && (
         <video
           ref={startVideoRef}
@@ -148,11 +134,10 @@ export function IntroVideoBackdrop({ active }: IntroVideoBackdropProps) {
               setFailed(true);
             }
           }}
-          className="h-full w-full object-cover opacity-45"
+          className="h-full w-full object-cover opacity-35 blur-[2px] scale-[1.03]"
         />
       )}
 
-      {/* Vídeo de loop contínuo */}
       {availability.hasLoop && (
         <video
           ref={loopVideoRef}
@@ -164,18 +149,18 @@ export function IntroVideoBackdrop({ active }: IntroVideoBackdropProps) {
           autoPlay={phase === 'loop'}
           preload="metadata"
           onError={() => setFailed(true)}
-          className={`h-full w-full object-cover transition-opacity duration-700 ${
-            phase === 'loop' ? 'opacity-45' : 'opacity-0 absolute inset-0'
+          className={`h-full w-full object-cover blur-[2px] scale-[1.03] transition-opacity duration-700 ${
+            phase === 'loop' ? 'opacity-35' : 'opacity-0 absolute inset-0'
           }`}
         />
       )}
 
-      {/* Vinheta escura cinematográfica para legibilidade máxima do logo e texto na TV */}
+      {/* Vinheta suave que deixa o logo neon brilhar limpo no centro */}
       <div
         className="absolute inset-0"
         style={{
           background:
-            'radial-gradient(circle at 50% 42%, rgba(10,10,15,0.45) 0%, rgba(10,10,15,0.82) 65%, rgba(10,10,15,0.96) 100%)',
+            'radial-gradient(ellipse 68% 58% at 50% 42%, rgba(10,10,15,0.58) 0%, rgba(10,10,15,0.82) 60%, rgba(10,10,15,0.97) 100%)',
         }}
       />
     </div>

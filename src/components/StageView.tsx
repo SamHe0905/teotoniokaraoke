@@ -5,7 +5,7 @@ import { useYouTubePlayer } from '../hooks/useYouTubePlayer';
 import type { LiveMeterState } from '../hooks/useMicScoring';
 import type { ScoringResult } from '../lib/audio/scoreEngine';
 import { YT_PLAYER_STATE, type YTErrorCode, type YTPlayerStateValue } from '../lib/youtube/iframeApi';
-import { formatDuration } from '../lib/youtube/parseUrl';
+import { formatDuration, getYouTubeThumbnailUrl } from '../lib/youtube/parseUrl';
 import type { CatalogEntry, Performance, QueueItem } from '../types/karaoke';
 import { IntroVideoBackdrop } from './IntroVideoBackdrop';
 import { LiveMeter } from './LiveMeter';
@@ -242,54 +242,63 @@ export function StageView({
               Confra 2026
             </p>
 
-            <div className="flex flex-wrap items-center justify-center gap-3.5 pt-2">
+            <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
               <button
                 type="button"
                 onClick={onOpenQueueSearch}
-                className="min-h-[54px] px-9 rounded-xl bg-white hover:bg-brand-cyan text-stage font-bold text-xl transition-colors"
+                className="min-h-[56px] px-10 rounded-xl bg-white hover:bg-brand-cyan text-stage font-bold text-xl transition-all shadow-[0_0_28px_rgba(255,255,255,0.18)] hover:shadow-[0_0_32px_rgba(36,226,245,0.45)]"
               >
                 Escolher músicas
               </button>
               <button
                 type="button"
                 onClick={onOpenRanking}
-                className="min-h-[54px] px-7 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-white font-semibold text-xl transition-colors"
+                className="min-h-[56px] px-8 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/15 text-white font-semibold text-xl transition-colors"
               >
                 Ver ranking
               </button>
             </div>
           </div>
 
-          {/* Faixa discreta de início rápido no rodapé */}
+          {/* Faixa de início rápido com mini-capas no rodapé */}
           {quickPicks.length > 0 && (
             <div className="w-full pt-4 border-t border-white/[0.08]">
-              <div className="flex items-center justify-between mb-2.5">
+              <div className="flex items-center justify-between mb-3">
                 <span className="text-base uppercase tracking-[0.2em] text-muted font-semibold">
                   Começar direto do catálogo
                 </span>
-                <span className="text-base text-muted hidden sm:inline">
-                  {CATALOG.length} faixas prontas
+                <span className="text-base text-brand-cyan font-semibold hidden sm:inline tabular-nums">
+                  {CATALOG.length} músicas prontas
                 </span>
               </div>
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
                 {quickPicks.map((song) => (
                   <button
                     key={song.videoId}
                     type="button"
                     onClick={() => onQuickAddCatalog(song)}
-                    className="group text-left px-4 py-3 rounded-xl bg-[#0d0d15]/80 hover:bg-[#161623] border border-white/10 hover:border-brand-cyan/50 transition-colors min-h-[76px] flex flex-col justify-between"
+                    className="group text-left p-2.5 rounded-xl bg-[#0e0e18]/85 hover:bg-[#171726] border border-white/10 hover:border-brand-cyan/50 transition-all flex items-center gap-3.5"
                   >
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="font-semibold text-lg text-white group-hover:text-brand-cyan transition-colors line-clamp-1">
+                    <div className="relative w-20 aspect-video rounded-lg overflow-hidden bg-black shrink-0">
+                      <img
+                        src={getYouTubeThumbnailUrl(song.videoId)}
+                        alt={song.title}
+                        className="w-full h-full object-cover opacity-85 group-hover:opacity-100 group-hover:scale-105 transition-all"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <span className="block font-bold text-lg text-white group-hover:text-brand-cyan transition-colors line-clamp-1">
                         {song.title}
                       </span>
-                      {song.durationSec && (
-                        <span className="text-base text-muted tabular-nums shrink-0">
-                          {formatDuration(song.durationSec)}
-                        </span>
-                      )}
+                      <div className="flex items-center justify-between gap-2 mt-0.5">
+                        <span className="text-base text-muted line-clamp-1">{song.artist}</span>
+                        {song.durationSec && (
+                          <span className="text-sm text-slate-400 tabular-nums shrink-0">
+                            {formatDuration(song.durationSec)}
+                          </span>
+                        )}
+                      </div>
                     </div>
-                    <span className="text-base text-muted line-clamp-1">{song.artist}</span>
                   </button>
                 ))}
               </div>
@@ -329,8 +338,9 @@ export function StageView({
             <LiveMeter meter={meter} visible={isPlaying && !errorBanner && !revealPerf} />
           </div>
 
-          {/* Fila lateral colapsável (próximos 3) */}
-          <div className="absolute right-4 top-4 z-20 flex flex-col items-end gap-2">
+          {/* Fila lateral colapsável (próximos 3) — oculta durante revelação de nota */}
+          {!revealPerf && (
+            <div className="absolute right-4 top-4 z-20 flex flex-col items-end gap-2">
             <button
               type="button"
               onClick={onToggleStageQueue}
@@ -378,7 +388,8 @@ export function StageView({
                 )}
               </div>
             )}
-          </div>
+            </div>
+          )}
 
           {/* Aviso de erro de vídeo não embutível (pulo automático em 5s) */}
           {errorBanner && (

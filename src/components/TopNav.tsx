@@ -12,7 +12,6 @@ type TopNavProps = {
   onToggleFullscreen: () => void;
   strictness: Strictness;
   onToggleStrictness: () => void;
-  /** Oculta o logo pequeno do cabeçalho quando o logo principal está em tela cheia na abertura do Palco */
   hideHeaderLogo?: boolean;
   compact?: boolean;
 };
@@ -37,8 +36,10 @@ export function TopNav({
       <button
         type="button"
         onClick={() => onSelectMode(target)}
-        className={`relative min-h-[46px] px-4 text-lg font-semibold transition-colors flex items-center gap-2.5 ${
-          active ? 'text-white' : 'text-muted hover:text-white'
+        className={`relative min-h-[46px] px-4 rounded-xl text-lg font-semibold transition-all flex items-center gap-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan/60 ${
+          active
+            ? 'text-white bg-white/[0.06]'
+            : 'text-muted hover:text-white hover:bg-white/[0.03]'
         }`}
       >
         <span>{label}</span>
@@ -46,20 +47,20 @@ export function TopNav({
           <span
             className={`tabular-nums px-2 py-0.5 rounded-md text-base font-bold ${
               active
-                ? 'bg-brand-cyan/20 text-brand-cyan'
-                : 'bg-white/[0.07] text-slate-300'
+                ? 'bg-brand-magenta/25 text-brand-magenta'
+                : 'bg-white/[0.08] text-slate-300'
             }`}
           >
             {count}
           </span>
         )}
         {shortcut && (
-          <kbd className="hidden xl:inline-block px-1.5 py-0.5 rounded border border-white/15 bg-white/[0.04] text-muted text-base font-mono leading-none">
+          <kbd className="hidden xl:inline-block px-1.5 py-0.5 rounded border border-white/15 bg-white/[0.04] text-muted text-sm font-mono leading-none">
             {shortcut}
           </kbd>
         )}
         {active && (
-          <span className="absolute bottom-0 left-3 right-3 h-[2px] rounded-full bg-brand-magenta" />
+          <span className="absolute bottom-0 left-3 right-3 h-[2px] rounded-full bg-gradient-to-r from-brand-magenta to-brand-cyan shadow-[0_0_10px_rgba(236,61,184,0.7)]" />
         )}
       </button>
     );
@@ -70,14 +71,14 @@ export function TopNav({
       case 'active':
         return {
           text: 'Mic ativo',
-          dot: 'bg-emerald-400',
-          cls: 'border-emerald-400/30 text-emerald-200 bg-emerald-500/[0.07]',
+          dot: 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]',
+          cls: 'border-emerald-400/30 text-emerald-200 bg-emerald-500/[0.08]',
         };
       case 'requesting':
         return {
           text: 'Ativando mic',
           dot: 'bg-amber-400 animate-pulse',
-          cls: 'border-amber-400/30 text-amber-200 bg-amber-500/[0.07]',
+          cls: 'border-amber-400/30 text-amber-200 bg-amber-500/[0.08]',
         };
       case 'denied':
       case 'unavailable':
@@ -89,8 +90,8 @@ export function TopNav({
       default:
         return {
           text: 'Ativar mic',
-          dot: 'bg-brand-cyan',
-          cls: 'border-brand-cyan/35 text-brand-cyan bg-brand-cyan/[0.06] hover:bg-brand-cyan/15',
+          dot: 'bg-brand-cyan shadow-[0_0_8px_rgba(36,226,245,0.8)]',
+          cls: 'border-brand-cyan/35 text-brand-cyan bg-brand-cyan/[0.07] hover:bg-brand-cyan/15',
         };
     }
   })();
@@ -107,7 +108,7 @@ export function TopNav({
             type="button"
             onClick={() => onSelectMode('stage')}
             aria-label="Karaokê do Teotônio — Ir para o Palco"
-            className="min-h-[46px] flex items-center focus:outline-none"
+            className="min-h-[46px] flex items-center rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan/60"
           >
             <img
               src="/brand/logo-header.webp"
@@ -119,9 +120,9 @@ export function TopNav({
           </button>
         )}
 
-        <nav className="flex items-center gap-1" aria-label="Navegação principal">
+        <nav className="flex items-center gap-1.5" aria-label="Navegação principal">
           {navTab('stage', 'Palco')}
-          {navTab('queue', 'Fila e Busca', queueCount)}
+          {navTab('queue', 'Músicas e Fila', queueCount)}
           {navTab('ranking', 'Ranking', historyCount, 'R')}
         </nav>
       </div>
@@ -131,7 +132,7 @@ export function TopNav({
           type="button"
           onClick={onToggleStrictness}
           title="Sensibilidade do microfone: Caixa aberta tolera melhor o som da sala"
-          className="min-h-[44px] px-4 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-slate-200 text-lg font-medium transition-colors"
+          className="min-h-[44px] px-4 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-slate-200 text-base font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan/60"
         >
           <span className="text-muted">Som:</span>{' '}
           <span className="text-white font-semibold">
@@ -143,7 +144,7 @@ export function TopNav({
           type="button"
           onClick={onRequestMic}
           disabled={micStatus === 'active' || micStatus === 'requesting'}
-          className={`min-h-[44px] px-4 rounded-xl border text-lg font-medium flex items-center gap-2.5 transition-colors disabled:cursor-default ${micMeta.cls}`}
+          className={`min-h-[44px] px-4 rounded-xl border text-base font-medium flex items-center gap-2.5 transition-colors disabled:cursor-default focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan/60 ${micMeta.cls}`}
         >
           <span className={`w-2.5 h-2.5 rounded-full ${micMeta.dot}`} />
           <span>{micMeta.text}</span>
@@ -153,7 +154,7 @@ export function TopNav({
           type="button"
           onClick={onToggleFullscreen}
           aria-label={isFullscreen ? 'Sair da tela cheia' : 'Ativar tela cheia'}
-          className="min-h-[44px] px-4 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-slate-100 text-lg font-medium flex items-center gap-2 transition-colors"
+          className="min-h-[44px] px-4 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-slate-100 text-base font-medium flex items-center gap-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan/60"
         >
           <svg
             className="w-5 h-5 text-muted"
