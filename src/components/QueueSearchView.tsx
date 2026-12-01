@@ -17,9 +17,7 @@ type SourceTab = 'catalog' | 'search' | 'url';
 type QueueSearchViewProps = {
   queue: QueueItem[];
   currentItemId: string | null;
-  lastSingerName: string;
   knownSingers: string[];
-  onChangeSingerName: (name: string) => void;
   onAddToQueue: (singerName: string, track: Track) => void;
   onUpdateQueueSinger: (itemId: string, singerName: string) => void;
   onRemoveFromQueue: (itemId: string) => void;
@@ -46,25 +44,6 @@ function DragHandleIcon() {
   );
 }
 
-function MicIcon() {
-  return (
-    <svg
-      className="w-6 h-6 text-brand-magenta shrink-0"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
-      <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-      <line x1="12" y1="19" x2="12" y2="22" />
-    </svg>
-  );
-}
-
 function SearchIcon() {
   return (
     <svg
@@ -86,9 +65,7 @@ function SearchIcon() {
 export function QueueSearchView({
   queue,
   currentItemId,
-  lastSingerName,
   knownSingers,
-  onChangeSingerName,
   onAddToQueue,
   onUpdateQueueSinger,
   onRemoveFromQueue,
@@ -98,7 +75,6 @@ export function QueueSearchView({
 }: QueueSearchViewProps) {
   const apiAvailable = hasYouTubeApiKey();
   const [activeTab, setActiveTab] = useState<SourceTab>(apiAvailable ? 'search' : 'catalog');
-  const [singerInput, setSingerInput] = useState(lastSingerName);
   const [addedToast, setAddedToast] = useState<string | null>(null);
   const [justAddedId, setJustAddedId] = useState<string | null>(null);
   const [pendingTrack, setPendingTrack] = useState<Track | null>(null);
@@ -121,8 +97,6 @@ export function QueueSearchView({
 
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
-
-  const recentSingers = knownSingers;
 
   const availableTags = useMemo(() => {
     const counts = new Map<string, number>();
@@ -161,16 +135,9 @@ export function QueueSearchView({
     }, 3000);
   };
 
-  const handleSingerChange = (val: string) => {
-    setSingerInput(val);
-    onChangeSingerName(val);
-  };
-
   const commitTrackWithSinger = (singerName: string, track: Track) => {
     const clean = singerName.trim();
     if (!clean) return;
-    setSingerInput(clean);
-    onChangeSingerName(clean);
     onAddToQueue(clean, track);
     setJustAddedId(track.videoId);
     window.setTimeout(() => {
@@ -180,13 +147,8 @@ export function QueueSearchView({
   };
 
   const handleAddTrack = (track: Track) => {
-    const name = singerInput.trim();
-    if (!name) {
-      // Sem nome digitado: pergunta na hora quem vai cantar essa música para o ranking
-      setPendingTrack(track);
-      return;
-    }
-    commitTrackWithSinger(name, track);
+    // Sempre pergunta quem vai cantar para cada música adicionada à fila
+    setPendingTrack(track);
   };
 
   const handlePickRandom = () => {
@@ -296,49 +258,18 @@ export function QueueSearchView({
         </div>
       )}
 
-      {/* Barra superior limpa: Quem vai cantar + seletor segmentado */}
-      <section className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex-1 max-w-2xl">
-          <div className="flex items-center gap-3.5 px-5 min-h-[58px] rounded-2xl bg-[#12121d] border border-white/15 focus-within:border-brand-cyan focus-within:shadow-[0_0_24px_rgba(36,226,245,0.14)] transition-all">
-            <MicIcon />
-            <input
-              id="singer-name-input"
-              type="text"
-              value={singerInput}
-              onChange={(e) => handleSingerChange(e.target.value)}
-              placeholder="Quem vai cantar? (digite seu nome ou dupla)"
-              className="w-full bg-transparent text-xl text-white placeholder:text-slate-400 focus:outline-none"
-            />
-            {singerInput && (
-              <button
-                type="button"
-                onClick={() => handleSingerChange('')}
-                aria-label="Limpar nome"
-                className="text-muted hover:text-white px-2 text-lg"
-              >
-                ✕
-              </button>
-            )}
-          </div>
-
-          {recentSingers.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 mt-2.5">
-              <span className="text-sm text-muted">Na festa:</span>
-              {recentSingers.map((name) => (
-                <button
-                  key={name}
-                  type="button"
-                  onClick={() => handleSingerChange(name)}
-                  className="px-3 py-1 rounded-full bg-white/[0.06] hover:bg-brand-magenta/20 hover:text-white text-sm font-medium text-slate-300 transition-colors"
-                >
-                  {name}
-                </button>
-              ))}
-            </div>
-          )}
+      {/* Cabeçalho limpo da seção de músicas + seletor segmentado */}
+      <section className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-3xl md:text-4xl text-white">
+            Escolher músicas
+          </h1>
+          <p className="text-lg text-muted mt-0.5">
+            Selecione uma música abaixo — perguntaremos quem vai cantar na hora de adicionar à fila.
+          </p>
         </div>
 
-        <div className="inline-flex items-center gap-1 p-1.5 rounded-2xl bg-[#12121d] border border-white/10 self-start lg:self-center">
+        <div className="inline-flex items-center gap-1 p-1.5 rounded-2xl bg-[#12121d] border border-white/10 self-start sm:self-end shrink-0">
           {sourceTabBtn('catalog', `Catálogo (${CATALOG.length})`)}
           {sourceTabBtn('search', 'YouTube')}
           {sourceTabBtn('url', 'Colar link')}

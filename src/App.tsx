@@ -16,11 +16,9 @@ export default function App() {
   const session = useKaraokeStore((s) => s.session);
   const currentItem = useKaraokeStore((s) => s.currentItem);
   const pendingResumeSession = useKaraokeStore((s) => s.pendingResumeSession);
-  const lastSingerName = useKaraokeStore((s) => s.lastSingerName);
   const stageQueueOpen = useKaraokeStore((s) => s.stageQueueOpen);
 
   const setMode = useKaraokeStore((s) => s.setMode);
-  const setLastSingerName = useKaraokeStore((s) => s.setLastSingerName);
   const toggleStageQueue = useKaraokeStore((s) => s.toggleStageQueue);
   const setStrictness = useKaraokeStore((s) => s.setStrictness);
   const resumeSavedSession = useKaraokeStore((s) => s.resumeSavedSession);
@@ -162,9 +160,7 @@ export default function App() {
           <QueueSearchView
             queue={session.queue}
             currentItemId={currentItem?.id ?? null}
-            lastSingerName={lastSingerName}
             knownSingers={knownSingers}
-            onChangeSingerName={setLastSingerName}
             onAddToQueue={addToQueue}
             onUpdateQueueSinger={updateQueueItemSinger}
             onRemoveFromQueue={removeFromQueue}
