@@ -8,6 +8,7 @@ import {
 } from '../lib/youtube/parseUrl';
 import { hasYouTubeApiKey, searchYouTubeKaraoke } from '../lib/youtube/searchApi';
 import type { CatalogEntry, QueueItem, Track } from '../types/karaoke';
+import { SingerPromptModal } from './SingerPromptModal';
 
 const CATALOG = catalogData as CatalogEntry[];
 
@@ -17,8 +18,10 @@ type QueueSearchViewProps = {
   queue: QueueItem[];
   currentItemId: string | null;
   lastSingerName: string;
+  knownSingers: string[];
   onChangeSingerName: (name: string) => void;
   onAddToQueue: (singerName: string, track: Track) => void;
+  onUpdateQueueSinger: (itemId: string, singerName: string) => void;
   onRemoveFromQueue: (itemId: string) => void;
   onReorderQueue: (fromIndex: number, toIndex: number) => void;
   onPlayNow: (itemId: string) => void;
@@ -84,8 +87,10 @@ export function QueueSearchView({
   queue,
   currentItemId,
   lastSingerName,
+  knownSingers,
   onChangeSingerName,
   onAddToQueue,
+  onUpdateQueueSinger,
   onRemoveFromQueue,
   onReorderQueue,
   onPlayNow,
@@ -96,6 +101,8 @@ export function QueueSearchView({
   const [singerInput, setSingerInput] = useState(lastSingerName);
   const [addedToast, setAddedToast] = useState<string | null>(null);
   const [justAddedId, setJustAddedId] = useState<string | null>(null);
+  const [pendingTrack, setPendingTrack] = useState<Track | null>(null);
+  const [editingQueueItem, setEditingQueueItem] = useState<QueueItem | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [searching, setSearching] = useState(false);
@@ -115,15 +122,7 @@ export function QueueSearchView({
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
-  const recentSingers = useMemo(() => {
-    const names = new Set<string>();
-    for (const q of queue) {
-      if (q.singer.name && q.singer.name !== 'Convidado') {
-        names.add(q.singer.name);
-      }
-    }
-    return [...names].slice(0, 5);
-  }, [queue]);
+  const recentSingers = knownSingers;
 
   const availableTags = useMemo(() => {
     const counts = new Map<string, number>();
@@ -167,14 +166,27 @@ export function QueueSearchView({
     onChangeSingerName(val);
   };
 
-  const handleAddTrack = (track: Track) => {
-    const name = singerInput.trim() || 'Convidado';
-    onAddToQueue(name, track);
+  const commitTrackWithSinger = (singerName: string, track: Track) => {
+    const clean = singerName.trim();
+    if (!clean) return;
+    setSingerInput(clean);
+    onChangeSingerName(clean);
+    onAddToQueue(clean, track);
     setJustAddedId(track.videoId);
     window.setTimeout(() => {
       setJustAddedId((curr) => (curr === track.videoId ? null : curr));
     }, 1100);
-    showToast(`${track.title} — ${name}`);
+    showToast(`${track.title} — ${clean}`);
+  };
+
+  const handleAddTrack = (track: Track) => {
+    const name = singerInput.trim();
+    if (!name) {
+      // Sem nome digitado: pergunta na hora quem vai cantar essa música para o ranking
+      setPendingTrack(track);
+      return;
+    }
+    commitTrackWithSinger(name, track);
   };
 
   const handlePickRandom = () => {
@@ -774,6 +786,13 @@ export function QueueSearchView({
                             Tocar agora
                           </button>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => setEditingQueueItem(item)}
+                          className="min-h-[44px] px-3.5 rounded-lg bg-white/[0.06] hover:bg-brand-cyan/20 hover:text-brand-cyan text-slate-200 text-sm font-semibold transition-colors"
+                        >
+                          Trocar cantor
+                        </button>
                         {idx > 0 && (
                           <button
                             type="button"
@@ -810,6 +829,34 @@ export function QueueSearchView({
           </div>
         </aside>
       </div>
+
+      {pendingTrack && (
+        <SingerPromptModal
+          trackTitle={pendingTrack.title}
+          knownSingers={knownSingers}
+          actionLabel="Adicionar à fila"
+          onConfirm={(name) => {
+            const track = pendingTrack;
+            setPendingTrack(null);
+            commitTrackWithSinger(name, track);
+          }}
+          onCancel={() => setPendingTrack(null)}
+        />
+      )}
+
+      {editingQueueItem && (
+        <SingerPromptModal
+          trackTitle={editingQueueItem.track.title}
+          initialName={editingQueueItem.singer.name}
+          knownSingers={knownSingers}
+          actionLabel="Salvar cantor"
+          onConfirm={(name) => {
+            onUpdateQueueSinger(editingQueueItem.id, name);
+            setEditingQueueItem(null);
+          }}
+          onCancel={() => setEditingQueueItem(null)}
+        />
+      )}
     </div>
   );
 }

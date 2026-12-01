@@ -10,6 +10,7 @@ import type { CatalogEntry, Performance, QueueItem } from '../types/karaoke';
 import { IntroVideoBackdrop } from './IntroVideoBackdrop';
 import { LiveMeter } from './LiveMeter';
 import { ScoreRevealOverlay } from './ScoreRevealOverlay';
+import { SingerPromptModal } from './SingerPromptModal';
 
 const CATALOG = catalogData as CatalogEntry[];
 
@@ -21,11 +22,13 @@ export type StageControlsHandle = {
 type StageViewProps = {
   currentItem: QueueItem | null;
   queue: QueueItem[];
+  knownSingers: string[];
   stageQueueOpen: boolean;
   onToggleStageQueue: () => void;
   onOpenQueueSearch: () => void;
   onOpenRanking: () => void;
-  onQuickAddCatalog: (entry: CatalogEntry) => void;
+  onQuickAddCatalog: (singerName: string, entry: CatalogEntry) => void;
+  onUpdateQueueSinger: (itemId: string, singerName: string) => void;
   onRecordPerformance: (params: {
     item: QueueItem;
     score: number | null;
@@ -45,11 +48,13 @@ type StageViewProps = {
 export function StageView({
   currentItem,
   queue,
+  knownSingers,
   stageQueueOpen,
   onToggleStageQueue,
   onOpenQueueSearch,
   onOpenRanking,
   onQuickAddCatalog,
+  onUpdateQueueSinger,
   onRecordPerformance,
   onFinishCurrentAndAdvance,
   meter,
@@ -60,6 +65,8 @@ export function StageView({
   controlsRef,
 }: StageViewProps) {
   const [revealPerf, setRevealPerf] = useState<Performance | null>(null);
+  const [pendingQuickSong, setPendingQuickSong] = useState<CatalogEntry | null>(null);
+  const [editingStageSinger, setEditingStageSinger] = useState(false);
   const [errorBanner, setErrorBanner] = useState<{
     message: string;
     secondsLeft: number;
@@ -276,7 +283,7 @@ export function StageView({
                   <button
                     key={song.videoId}
                     type="button"
-                    onClick={() => onQuickAddCatalog(song)}
+                    onClick={() => setPendingQuickSong(song)}
                     className="group text-left p-2.5 rounded-xl bg-[#0e0e18]/85 hover:bg-[#171726] border border-white/10 hover:border-brand-cyan/50 transition-all flex items-center gap-3.5"
                   >
                     <div className="relative w-20 aspect-video rounded-lg overflow-hidden bg-black shrink-0">
@@ -305,6 +312,20 @@ export function StageView({
             </div>
           )}
         </div>
+
+        {pendingQuickSong && (
+          <SingerPromptModal
+            trackTitle={`${pendingQuickSong.title} — ${pendingQuickSong.artist}`}
+            knownSingers={knownSingers}
+            actionLabel="Subir ao palco"
+            onConfirm={(name) => {
+              const song = pendingQuickSong;
+              setPendingQuickSong(null);
+              onQuickAddCatalog(name, song);
+            }}
+            onCancel={() => setPendingQuickSong(null)}
+          />
+        )}
       </>
     );
   }
@@ -431,6 +452,13 @@ export function StageView({
               <span className="font-display text-2xl md:text-3xl text-white truncate">
                 {currentItem.singer.name}
               </span>
+              <button
+                type="button"
+                onClick={() => setEditingStageSinger(true)}
+                className="min-h-[38px] px-3 rounded-lg bg-white/[0.06] hover:bg-brand-cyan/20 hover:text-brand-cyan text-muted text-sm font-semibold transition-colors shrink-0"
+              >
+                Trocar cantor
+              </button>
             </div>
             <p className="text-lg text-slate-300 truncate mt-0.5 pl-5">
               {currentItem.track.title}
@@ -477,6 +505,20 @@ export function StageView({
           />
         )}
       </AnimatePresence>
+
+      {editingStageSinger && (
+        <SingerPromptModal
+          trackTitle={currentItem.track.title}
+          initialName={currentItem.singer.name}
+          knownSingers={knownSingers}
+          actionLabel="Salvar cantor"
+          onConfirm={(name) => {
+            onUpdateQueueSinger(currentItem.id, name);
+            setEditingStageSinger(false);
+          }}
+          onCancel={() => setEditingStageSinger(false)}
+        />
+      )}
     </div>
   );
 }

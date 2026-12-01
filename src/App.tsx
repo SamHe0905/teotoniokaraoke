@@ -28,6 +28,8 @@ export default function App() {
   const addToQueue = useKaraokeStore((s) => s.addToQueue);
   const removeFromQueue = useKaraokeStore((s) => s.removeFromQueue);
   const reorderQueue = useKaraokeStore((s) => s.reorderQueue);
+  const updateQueueItemSinger = useKaraokeStore((s) => s.updateQueueItemSinger);
+  const updatePerformanceSinger = useKaraokeStore((s) => s.updatePerformanceSinger);
   const playQueueItemNow = useKaraokeStore((s) => s.playQueueItemNow);
   const recordPerformance = useKaraokeStore((s) => s.recordPerformance);
   const finishCurrentAndAdvance = useKaraokeStore((s) => s.finishCurrentAndAdvance);
@@ -49,9 +51,20 @@ export default function App() {
     setStrictness(session.strictness === 'leniente' ? 'normal' : 'leniente');
   }, [session.strictness, setStrictness]);
 
+  const knownSingers = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const item of [...session.queue, ...session.history]) {
+      const clean = item.singer.name.trim();
+      if (!clean || clean.toLowerCase() === 'convidado') continue;
+      const key = clean.toLowerCase();
+      if (!seen.has(key)) seen.set(key, clean);
+    }
+    return [...seen.values()].slice(0, 10);
+  }, [session.queue, session.history]);
+
   const handleQuickAddCatalog = useCallback(
-    (entry: CatalogEntry) => {
-      addToQueue(lastSingerName || 'Convidado', {
+    (singerName: string, entry: CatalogEntry) => {
+      addToQueue(singerName, {
         videoId: entry.videoId,
         title: `${entry.title} — ${entry.artist}`,
         channel: entry.channel,
@@ -61,7 +74,7 @@ export default function App() {
       });
       setMode('stage');
     },
-    [addToQueue, lastSingerName, setMode],
+    [addToQueue, setMode],
   );
 
   const shortcuts = useMemo(
@@ -125,11 +138,13 @@ export default function App() {
           <StageView
             currentItem={currentItem}
             queue={session.queue}
+            knownSingers={knownSingers}
             stageQueueOpen={stageQueueOpen}
             onToggleStageQueue={toggleStageQueue}
             onOpenQueueSearch={() => setMode('queue')}
             onOpenRanking={() => setMode('ranking')}
             onQuickAddCatalog={handleQuickAddCatalog}
+            onUpdateQueueSinger={updateQueueItemSinger}
             onRecordPerformance={recordPerformance}
             onFinishCurrentAndAdvance={finishCurrentAndAdvance}
             meter={meter}
@@ -148,8 +163,10 @@ export default function App() {
             queue={session.queue}
             currentItemId={currentItem?.id ?? null}
             lastSingerName={lastSingerName}
+            knownSingers={knownSingers}
             onChangeSingerName={setLastSingerName}
             onAddToQueue={addToQueue}
+            onUpdateQueueSinger={updateQueueItemSinger}
             onRemoveFromQueue={removeFromQueue}
             onReorderQueue={reorderQueue}
             onPlayNow={playQueueItemNow}
@@ -160,6 +177,8 @@ export default function App() {
         {mode === 'ranking' && (
           <RankingView
             session={session}
+            knownSingers={knownSingers}
+            onUpdatePerformanceSinger={updatePerformanceSinger}
             onEndSession={endSession}
             onBackToStage={() => setMode('stage')}
           />

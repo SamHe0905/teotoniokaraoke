@@ -99,6 +99,8 @@ interface KaraokeState {
   addToQueue: (singerName: string, track: Track) => QueueItem;
   removeFromQueue: (itemId: string) => void;
   reorderQueue: (fromIndex: number, toIndex: number) => void;
+  updateQueueItemSinger: (itemId: string, singerName: string) => void;
+  updatePerformanceSinger: (performanceId: string, singerName: string) => void;
   playQueueItemNow: (itemId: string) => void;
   startNextFromQueue: () => QueueItem | null;
 
@@ -213,6 +215,36 @@ export const useKaraokeStore = create<KaraokeState>((set, get) => ({
       const [moved] = list.splice(fromIndex, 1);
       list.splice(toIndex, 0, moved);
       const updated: Session = { ...state.session, queue: list };
+      saveSession(updated);
+      return { session: updated };
+    });
+  },
+
+  updateQueueItemSinger: (itemId, singerName) => {
+    const cleanName = singerName.trim();
+    if (!cleanName) return;
+    set((state) => {
+      const nextQueue = state.session.queue.map((q) =>
+        q.id === itemId ? { ...q, singer: { ...q.singer, name: cleanName } } : q,
+      );
+      const nextCurrent =
+        state.currentItem?.id === itemId
+          ? { ...state.currentItem, singer: { ...state.currentItem.singer, name: cleanName } }
+          : state.currentItem;
+      const updated: Session = { ...state.session, queue: nextQueue };
+      saveSession(updated);
+      return { session: updated, currentItem: nextCurrent, lastSingerName: cleanName };
+    });
+  },
+
+  updatePerformanceSinger: (performanceId, singerName) => {
+    const cleanName = singerName.trim();
+    if (!cleanName) return;
+    set((state) => {
+      const nextHistory = state.session.history.map((p) =>
+        p.id === performanceId ? { ...p, singer: { ...p.singer, name: cleanName } } : p,
+      );
+      const updated: Session = { ...state.session, history: nextHistory };
       saveSession(updated);
       return { session: updated };
     });

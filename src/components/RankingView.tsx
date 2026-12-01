@@ -1,9 +1,12 @@
 import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import type { Badge, Performance, Session } from '../types/karaoke';
+import { SingerPromptModal } from './SingerPromptModal';
 
 type RankingViewProps = {
   session: Session;
+  knownSingers: string[];
+  onUpdatePerformanceSinger: (performanceId: string, singerName: string) => void;
   onEndSession: () => void;
   onBackToStage: () => void;
 };
@@ -16,8 +19,16 @@ const BADGE_PILL: Record<Badge, string> = {
   CORAGEM: 'bg-rose-400/15 text-rose-200 border-rose-400/45',
 };
 
-export function RankingView({ session, onEndSession, onBackToStage }: RankingViewProps) {
+export function RankingView({
+  session,
+  knownSingers,
+  onUpdatePerformanceSinger,
+  onEndSession,
+  onBackToStage,
+}: RankingViewProps) {
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const [rankingMode, setRankingMode] = useState<'all' | 'by-singer'>('all');
+  const [editingPerf, setEditingPerf] = useState<Performance | null>(null);
 
   const sortedPerformances = useMemo(() => {
     return [...session.history].sort((a, b) => {
@@ -28,9 +39,23 @@ export function RankingView({ session, onEndSession, onBackToStage }: RankingVie
     });
   }, [session.history]);
 
+  // Melhor apresentação de cada cantor (evita repetir a mesma pessoa 3x no pódio quando selecionado)
+  const bestBySinger = useMemo(() => {
+    const map = new Map<string, Performance>();
+    for (const perf of sortedPerformances) {
+      const key = perf.singer.name.trim().toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, perf);
+      }
+    }
+    return [...map.values()];
+  }, [sortedPerformances]);
+
+  const displayedRows = rankingMode === 'by-singer' ? bestBySinger : sortedPerformances;
+
   const scoredOnly = useMemo(
-    () => sortedPerformances.filter((p): p is Performance & { score: number } => p.score !== null),
-    [sortedPerformances],
+    () => displayedRows.filter((p): p is Performance & { score: number } => p.score !== null),
+    [displayedRows],
   );
 
   const podium = scoredOnly.slice(0, 3);
@@ -98,6 +123,31 @@ export function RankingView({ session, onEndSession, onBackToStage }: RankingVie
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          {session.history.length > 0 && (
+            <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#11111b] border border-white/10">
+              <button
+                type="button"
+                onClick={() => setRankingMode('all')}
+                className={`min-h-[42px] px-4 rounded-lg text-base font-semibold transition-colors ${
+                  rankingMode === 'all' ? 'bg-white text-stage' : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                Por música
+              </button>
+              <button
+                type="button"
+                onClick={() => setRankingMode('by-singer')}
+                className={`min-h-[42px] px-4 rounded-lg text-base font-semibold transition-colors ${
+                  rankingMode === 'by-singer'
+                    ? 'bg-white text-stage'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                Melhor por cantor
+              </button>
+            </div>
+          )}
+
           <button
             type="button"
             onClick={handleExportJson}
@@ -221,12 +271,23 @@ export function RankingView({ session, onEndSession, onBackToStage }: RankingVie
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/[0.07] text-xl">
-                  {sortedPerformances.map((perf, idx) => (
+                  {displayedRows.map((perf, idx) => (
                     <tr key={perf.id} className="hover:bg-white/[0.03] transition-colors">
                       <td className="py-4 px-5 font-mono text-muted tabular-nums">
                         {String(idx + 1).padStart(2, '0')}
                       </td>
-                      <td className="py-4 px-5 font-bold text-white">{perf.singer.name}</td>
+                      <td className="py-4 px-5 font-bold text-white">
+                        <div className="flex items-center gap-2.5">
+                          <span>{perf.singer.name}</span>
+                          <button
+                            type="button"
+                            onClick={() => setEditingPerf(perf)}
+                            className="px-2.5 py-1 rounded-md bg-white/[0.05] hover:bg-brand-cyan/20 hover:text-brand-cyan text-xs font-semibold text-muted transition-colors"
+                          >
+                            Editar
+                          </button>
+                        </div>
+                      </td>
                       <td className="py-4 px-5 text-slate-300 max-w-md truncate">
                         {perf.track.title}
                       </td>
@@ -271,6 +332,20 @@ export function RankingView({ session, onEndSession, onBackToStage }: RankingVie
             </div>
           </section>
         </>
+      )}
+
+      {editingPerf && (
+        <SingerPromptModal
+          trackTitle={editingPerf.track.title}
+          initialName={editingPerf.singer.name}
+          knownSingers={knownSingers}
+          actionLabel="Atualizar no ranking"
+          onConfirm={(name) => {
+            onUpdatePerformanceSinger(editingPerf.id, name);
+            setEditingPerf(null);
+          }}
+          onCancel={() => setEditingPerf(null)}
+        />
       )}
     </div>
   );
