@@ -1,0 +1,42 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    font-size: 18px;
+    font-family: Inter, system-ui, sans-serif;
+    background-color: #0a0a0f;
+    color: #f8fafc;
+  }
+
+  body {
+    background-image:
+      radial-gradient(circle at 18% 12%, rgba(168, 85, 247, 0.16), transparent 45%),
+      radial-gradient(circle at 82% 85%, rgba(34, 211, 238, 0.12), transparent 48%),
+      radial-gradient(circle at 50% 50%, rgba(30, 27, 75, 0.25), transparent 70%);
+    background-attachment: fixed;
+  }
+}
+
+/* Custom scrollbar for Fila / Ranking views */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.5);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(168, 85, 247, 0.45);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(168, 85, 247, 0.7);
+}
